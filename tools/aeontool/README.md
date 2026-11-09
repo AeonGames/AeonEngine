@@ -301,6 +301,11 @@ Options configure the cooked mesh directory/resource prefix, mesh extension,
 skeleton, pipeline, material, and repeatable shared animations. Run
 `aeontool sidekickdb --help` for the complete option list and defaults.
 
+For interactive assembly or direct Unity-package loading without Blender or
+intermediate cooked files, see the [Qt6 Character Creator](../charactercreator/README.md)
+and its optional `SideKick` resource plugin. The command-line cookers remain
+available for offline asset builds.
+
 ---
 
 ## File Format Specifications

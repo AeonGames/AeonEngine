@@ -22,6 +22,14 @@
     "pkgconf"
   ],
   "features": {
+    "sidekick": {
+      "description": "Build the SIDEKICK Unity-package importer and Qt6 character creator",
+      "dependencies": [
+        "assimp",
+        "libarchive",
+        "yaml-cpp"
+      ]
+    },
     "aeongui": {
       "description": "Build with AeonGUI support for in-engine GUI overlays",
       "dependencies": [

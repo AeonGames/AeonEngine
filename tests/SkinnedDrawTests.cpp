@@ -21,6 +21,11 @@ limitations under the License.
 #include <vector>
 #include "gtest/gtest.h"
 #include "aeongames/AeonEngine.hpp"
+#include "aeongames/Animation.hpp"
+#include "aeongames/Component.hpp"
+#include "aeongames/Model.hpp"
+#include "aeongames/Node.hpp"
+#include "aeongames/Skeleton.hpp"
 #include "aeongames/Renderer.hpp"
 #include "aeongames/Pipeline.hpp"
 #include "aeongames/Mesh.hpp"
@@ -30,6 +35,9 @@ limitations under the License.
 #include "aeongames/CRC.hpp"
 #include "aeongames/ProtoBufClasses.hpp"
 #include "mesh.pb.h"
+#include "animation.pb.h"
+#include "model.pb.h"
+#include "skeleton.pb.h"
 #include "RenderTestWindow.h"
 
 using namespace ::testing;
@@ -113,6 +121,60 @@ namespace AeonGames
             aMesh.LoadFromPBMsg ( message );
         }
 
+        ResourceId MakePoseBufferModel ( size_t aJointCount, bool aAnimated )
+        {
+            const std::string prefix = "pose-buffer-test/" + std::to_string ( GetNextConsecutiveId() );
+            SkeletonMsg skeleton_message;
+            for ( size_t joint_index = 0; joint_index < aJointCount; ++joint_index )
+            {
+                auto* joint = skeleton_message.add_joint();
+                joint->set_name ( "joint_" + std::to_string ( joint_index ) );
+                joint->set_parentindex ( joint_index == 0 ? -1 : 0 );
+                joint->mutable_scale()->set_x ( 1 );
+                joint->mutable_scale()->set_y ( 1 );
+                joint->mutable_scale()->set_z ( 1 );
+                joint->mutable_invertedscale()->CopyFrom ( joint->scale() );
+                joint->mutable_rotation()->set_w ( 1 );
+                joint->mutable_invertedrotation()->set_w ( 1 );
+            }
+            auto skeleton = std::make_unique<Skeleton>();
+            skeleton->LoadFromPBMsg ( skeleton_message );
+            const ResourceId skeleton_id{"Skeleton", prefix + "/skeleton"};
+            StoreResource ( skeleton_id.GetPath(), UniqueAnyPtr{std::move ( skeleton ) } );
+            ModelMsg model_message;
+            model_message.mutable_skeleton()->set_id ( skeleton_id.GetPath() );
+            if ( aAnimated )
+            {
+                AnimationMsg animation_message;
+                animation_message.set_framerate ( 2 );
+                animation_message.set_duration ( 1 );
+                for ( size_t frame_index = 0; frame_index < 2; ++frame_index )
+                {
+                    auto* frame = animation_message.add_frame();
+                    for ( size_t joint_index = 0; joint_index < aJointCount; ++joint_index )
+                    {
+                        auto* bone = frame->add_bone();
+                        bone->mutable_scale()->set_x ( 1 );
+                        bone->mutable_scale()->set_y ( 1 );
+                        bone->mutable_scale()->set_z ( 1 );
+                        bone->mutable_rotation()->set_w ( 1 );
+                    }
+                }
+                auto animation = std::make_unique<Animation>();
+                animation->LoadFromPBMsg ( animation_message );
+                const ResourceId animation_id{"Animation", prefix + "/animation"};
+                StoreResource ( animation_id.GetPath(), UniqueAnyPtr{std::move ( animation ) } );
+                auto* reference = model_message.add_animation();
+                reference->set_name ( "Idle" );
+                reference->mutable_reference()->set_id ( animation_id.GetPath() );
+            }
+            auto model = std::make_unique<Model>();
+            model->LoadFromPBMsg ( model_message );
+            const ResourceId model_id{"Model", prefix + "/model"};
+            StoreResource ( model_id.GetPath(), UniqueAnyPtr{std::move ( model ) } );
+            return model_id;
+        }
+
         /// @brief Count pixels whose colour differs from the image's top-left corner.
         size_t CountCoveredPixels ( const Texture& aTexture )
         {
@@ -150,6 +212,58 @@ namespace AeonGames
                 }
             }
             return differing;
+        }
+    }
+
+    TEST ( ModelComponentPoseTest, SupportsLargeBindPoseSkeletons )
+    {
+        auto component = ConstructComponent ( std::string{"Model Component"} );
+        ASSERT_NE ( component, nullptr );
+        Node node;
+        for ( const size_t joint_count :
+              {
+                  127u, 128u, 129u, 256u
+              } )
+        {
+            SCOPED_TRACE ( joint_count );
+            const ResourceId model = MakePoseBufferModel ( joint_count, false );
+            component->SetProperty ( std::string{"Model"}, model.GetPath() );
+            EXPECT_NO_THROW ( component->Update ( node, 0.0 ) );
+        }
+    }
+
+    TEST ( ModelComponentPoseTest, SupportsLargeAnimatedSkeletons )
+    {
+        auto component = ConstructComponent ( std::string{"Model Component"} );
+        ASSERT_NE ( component, nullptr );
+        Node node;
+        for ( const size_t joint_count :
+              {
+                  127u, 128u, 129u, 256u
+              } )
+        {
+            SCOPED_TRACE ( joint_count );
+            const ResourceId model = MakePoseBufferModel ( joint_count, true );
+            component->SetProperty ( std::string{"Model"}, model.GetPath() );
+            component->SetProperty ( std::string{"Active Animation"}, std::string{"Idle"} );
+            EXPECT_NO_THROW ( component->Update ( node, 0.1 ) );
+        }
+    }
+
+    TEST ( ModelComponentPoseTest, ResizesWhenChangingSkeletons )
+    {
+        auto component = ConstructComponent ( std::string{"Model Component"} );
+        ASSERT_NE ( component, nullptr );
+        Node node;
+        for ( const size_t joint_count :
+              {
+                  1u, 256u, 32u, 129u
+              } )
+        {
+            SCOPED_TRACE ( joint_count );
+            const ResourceId model = MakePoseBufferModel ( joint_count, false );
+            component->SetProperty ( std::string{"Model"}, model.GetPath() );
+            EXPECT_NO_THROW ( component->Update ( node, 0.0 ) );
         }
     }
 

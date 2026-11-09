@@ -108,8 +108,7 @@ namespace AeonGames
         bool mHasBlendSnapshot{false};
         float mBlendDuration{0.25f};
         float mBlendElapsed{0.0f};
-        // 128 is the maximum number of bones per model
-        std::array<uint8_t, 16 * 128 * sizeof ( float ) > mSkeleton{};
+        std::vector<float> mSkeleton{};
         // Per-assembly skinned output vertex buffers produced by the compute
         // skinning pre-pass (Skin). Indexed in lockstep with the model's
         // assemblies; entries for non-skinned assemblies remain default (empty).

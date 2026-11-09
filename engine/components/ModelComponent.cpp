@@ -222,12 +222,11 @@ namespace AeonGames
             const Skeleton* skeleton{ model->GetSkeleton() };
             if ( skeleton )
             {
-                float* skeleton_buffer = reinterpret_cast<float*> ( mSkeleton.data() );
-                assert ( ( skeleton->GetJoints().size() * sizeof ( float ) * 16 ) < mSkeleton.size() );
+                const size_t joint_count = skeleton->GetJoints().size();
+                mSkeleton.resize ( joint_count * 16 );
+                float* skeleton_buffer = mSkeleton.data();
                 if ( mActiveAnimationIndex != Model::INVALID_ANIMATION_INDEX )
                 {
-                    const size_t joint_count = skeleton->GetJoints().size();
-
                     // Step 1: figure out the pose for this frame using
                     // the *currently active* animation (plus any in-flight
                     // snapshot blend). This is what would normally be
@@ -376,7 +375,7 @@ namespace AeonGames
         // Upload the per-joint pose*inverse-bind matrices computed in Update()
         // as a storage buffer the compute kernel reads.
         size_t used_bones_size = skeleton->GetJoints().size() * sizeof ( float ) * 16;
-        assert ( used_bones_size <= mSkeleton.size() );
+        assert ( used_bones_size <= mSkeleton.size() * sizeof ( float ) );
         BufferAccessor skinning_matrices = aRenderer.AllocateSingleFrameStorageMemory ( aWindowId, used_bones_size );
         skinning_matrices.WriteMemory ( 0, used_bones_size, mSkeleton.data() );
 
