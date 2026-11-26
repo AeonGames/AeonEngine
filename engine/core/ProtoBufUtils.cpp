@@ -108,7 +108,7 @@ namespace AeonGames
         case PropertyMsg::kLongLong:
             return static_cast<long long> ( aPropertyMsg.long_long() );
         case PropertyMsg::kUnsigned:
-            return static_cast<unsigned> ( aPropertyMsg.int_() );
+            return static_cast<unsigned> ( aPropertyMsg.unsigned_() );
         case PropertyMsg::kUnsignedLong:
             return static_cast<unsigned long> ( aPropertyMsg.unsigned_long() );
         case PropertyMsg::kUnsignedLongLong:

@@ -1,7 +1,34 @@
 AEONSCN
 name: "Tactical Grid Scene"
 node {
+  id: "Grid"
+  local {
+    Scale {
+      x: 1
+      y: 1
+      z: 1
+    }
+    Rotation {
+      w: 1
+    }
+    Translation {
+      x: -5
+      y: -5
+    }
+  }
   component {
     type: "Tactical Grid"
+    property {
+      name: "Width"
+      unsigned: 10
+    }
+    property {
+      name: "Depth"
+      unsigned: 10
+    }
+    property {
+      name: "Cell Size"
+      float: 1
+    }
   }
 }

@@ -336,8 +336,8 @@ namespace AeonGames
         auto component = ConstructComponent ( std::string{"Tactical Grid"} );
         ASSERT_NE ( component, nullptr );
         EXPECT_EQ ( component->GetClassId(), "Tactical Grid"_crc32 );
-        EXPECT_EQ ( component->GetPropertyCount(), 0u );
-        EXPECT_EQ ( component->GetPropertyInfoArray(), nullptr );
+        EXPECT_EQ ( component->GetPropertyCount(), 3u );
+        EXPECT_NE ( component->GetPropertyInfoArray(), nullptr );
         component.reset();
         EXPECT_EQ ( component, nullptr );
     }
@@ -353,6 +353,55 @@ namespace AeonGames
         ASSERT_EQ ( scene.GetChildrenCount(), 1u );
         ASSERT_EQ ( scene[0].GetComponentCount(), 1u );
         EXPECT_NE ( scene[0].GetComponent ( "Tactical Grid"_crc32 ), nullptr );
+    }
+
+    TEST_F ( SceneTest, TacticalGridPropertyDefaultsAndClamping )
+    {
+        auto component = ConstructComponent ( std::string{"Tactical Grid"} );
+        ASSERT_NE ( component, nullptr );
+        // Defaults: a 10 x 10 grid of 1 meter square cells.
+        EXPECT_EQ ( component->GetProperty ( "Width" ), Property{10u} );
+        EXPECT_EQ ( component->GetProperty ( "Depth" ), Property{10u} );
+        EXPECT_FLOAT_EQ ( std::get<float> ( component->GetProperty ( "Cell Size" ) ), 1.0f );
+        component->SetProperty ( "Width"_crc32, 24u );
+        component->SetProperty ( "Depth"_crc32, 18u );
+        component->SetProperty ( "Cell Size"_crc32, 0.5f );
+        EXPECT_EQ ( component->GetProperty ( "Width" ), Property{24u} );
+        EXPECT_EQ ( component->GetProperty ( "Depth" ), Property{18u} );
+        EXPECT_FLOAT_EQ ( std::get<float> ( component->GetProperty ( "Cell Size" ) ), 0.5f );
+        // Degenerate sizes clamp instead of producing an empty grid.
+        component->SetProperty ( "Width"_crc32, 0u );
+        component->SetProperty ( "Depth"_crc32, 0u );
+        component->SetProperty ( "Cell Size"_crc32, 0.0f );
+        EXPECT_EQ ( component->GetProperty ( "Width" ), Property{1u} );
+        EXPECT_EQ ( component->GetProperty ( "Depth" ), Property{1u} );
+        EXPECT_FLOAT_EQ ( std::get<float> ( component->GetProperty ( "Cell Size" ) ), 0.01f );
+    }
+
+    TEST_F ( SceneTest, TacticalGridSceneRoundTripsProperties )
+    {
+        Scene source;
+        Node* node = source.Add ( std::make_unique<Node>() );
+        Component* grid = node->AddComponent ( ConstructComponent ( std::string{"Tactical Grid"} ) );
+        ASSERT_NE ( grid, nullptr );
+        grid->SetProperty ( "Width"_crc32, 24u );
+        grid->SetProperty ( "Depth"_crc32, 18u );
+        grid->SetProperty ( "Cell Size"_crc32, 0.5f );
+        for ( bool as_binary :
+              {
+                  true, false
+              } )
+        {
+            const std::string serialized = source.Serialize ( as_binary );
+            Scene restored;
+            restored.Deserialize ( serialized );
+            ASSERT_EQ ( restored.GetChildrenCount(), 1u );
+            const Component* restored_grid = restored[0].GetComponent ( "Tactical Grid"_crc32 );
+            ASSERT_NE ( restored_grid, nullptr );
+            EXPECT_EQ ( restored_grid->GetProperty ( "Width" ), Property{24u} );
+            EXPECT_EQ ( restored_grid->GetProperty ( "Depth" ), Property{18u} );
+            EXPECT_FLOAT_EQ ( std::get<float> ( restored_grid->GetProperty ( "Cell Size" ) ), 0.5f );
+        }
     }
 
     TEST_F ( SceneTest, UnknownComponentLogsErrorAndContinuesLoading )

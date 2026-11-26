@@ -15,6 +15,8 @@ limitations under the License.
 */
 #include "TacticalGrid.hpp"
 #include "aeongames/LogLevel.hpp"
+#include <algorithm>
+
 namespace AeonGames
 {
     static const StringId TacticalGridClassId{"Tactical Grid"};
@@ -44,6 +46,43 @@ namespace AeonGames
     const StringId& TacticalGrid::ClassId()
     {
         return TacticalGridClassId;
+    }
+
+    uint32_t TacticalGrid::GetWidth() const
+    {
+        return mWidth;
+    }
+
+    void TacticalGrid::SetWidth ( uint32_t aWidth )
+    {
+        mWidth = std::max ( aWidth, 1u );
+    }
+
+    uint32_t TacticalGrid::GetDepth() const
+    {
+        return mDepth;
+    }
+
+    void TacticalGrid::SetDepth ( uint32_t aDepth )
+    {
+        mDepth = std::max ( aDepth, 1u );
+    }
+
+    float TacticalGrid::GetCellSize() const
+    {
+        return mCellSize;
+    }
+
+    void TacticalGrid::SetCellSize ( float aCellSize )
+    {
+        mCellSize = std::max ( aCellSize, 0.01f );
+    }
+
+    Vector3 TacticalGrid::GetCellCenter ( uint32_t aX, uint32_t aY ) const
+    {
+        return Vector3{ ( static_cast<float> ( aX ) + 0.5f ) * mCellSize,
+                        ( static_cast<float> ( aY ) + 0.5f ) * mCellSize,
+                        0.0f };
     }
 
 } // namespace AeonGames

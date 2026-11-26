@@ -12,6 +12,33 @@ On Windows, use the **MSYS2 MinGW bash** integrated terminal. The `cmd.exe` auto
 not have `make` on `PATH`. On macOS, use CMake's generator-neutral build command: a stale `Makefile`
 may remain in a build tree configured with Ninja, so trust `CMAKE_GENERATOR` in `CMakeCache.txt`.
 
+#### Driving MSYS2 from a non-MSYS shell (agents, PowerShell, automation)
+
+The integrated terminal is interactive; when a tool must run MSYS2 commands itself (e.g. an agent
+harness driving PowerShell), launch the MSYS2 shell explicitly and **prepend the mingw64 toolchain
+bin to `PATH`** in the same command:
+
+```bash
+C:\msys64\usr\bin\bash.exe -lc 'export PATH="/c/msys64/mingw64/bin:$PATH"; cd /c/Code/AeonEngine && make -C mingw64 -j$(nproc)'
+```
+
+- Use `bash.exe -lc` (a **login** shell) so the MSYS2 profile loads. A non-login `bash -c` skips
+  the profile and the toolchain DLLs go missing.
+- The `PATH` prepend is required for **two** independent reasons:
+  1. **Compiler runtime DLLs** (`libgmp`, `libisl`, `libmpc`, `libmpfr`, `libwinpthread`, `libz`,
+     `libzstd`) live in `mingw64/bin`. Without it on `PATH`, `cc1plus.exe` fails to load them and
+     dies **silently** (exit 1, no diagnostic) — the build looks like a mysterious compile error.
+  2. **`cmake` must resolve to the mingw64 toolchain binary** (`/c/msys64/mingw64/bin/cmake`).
+- The `MSYS Makefiles` generator (used by the repo and CI) is **only registered by the mingw64
+  toolchain cmake**. The MSYS-runtime cmake (`/c/msys64/usr/bin/cmake`) does not offer it, so a
+  bare `cmake` that resolves there fails with `Could not create named generator MSYS Makefiles`.
+  **`cmake --help`'s generator list is misleading** — it omits `MSYS Makefiles` even when the
+  binary supports it, so never use that list to decide; trust `CMAKE_GENERATOR` in
+  `CMakeCache.txt` or just prepend `mingw64/bin` to `PATH` and let `cmake` resolve correctly.
+- Tests: `C:\msys64\usr\bin\bash.exe -lc 'export PATH="/c/msys64/mingw64/bin:$PATH"; cd /c/Code/AeonEngine && ctest --test-dir mingw64 --output-on-failure'`.
+  There is a single gtest binary registered with CTest; to run a subset, call it directly with a
+  gtest filter, e.g. `./mingw64/bin/unit-tests.exe --gtest_filter="*TacticalGrid*"`.
+
 | Task | Windows/MSYS2 | macOS/Apple Silicon |
 | --- | --- | --- |
 | Incremental build | `cd mingw64 && make -j$(nproc)` | `cmake --build clang64 --parallel "$(sysctl -n hw.ncpu)"` |
