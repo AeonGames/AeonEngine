@@ -160,7 +160,7 @@ if(USE_AEONGUI)
     set(BACKEND "Cairo" CACHE STRING "" FORCE)
     FetchContent_Declare(AeonGUI
       GIT_REPOSITORY https://github.com/AeonGames/AeonGUI.git
-      GIT_TAG        1fc793a7f4fe71b7743b2d51a723bb70244c80dd
+      GIT_TAG        53775d56e0f839fe2b8be1fceb8ee52252a28cb1
       GIT_SHALLOW    OFF
     )
     FetchContent_MakeAvailable(AeonGUI)
