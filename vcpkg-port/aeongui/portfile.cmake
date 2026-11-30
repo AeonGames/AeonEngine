@@ -1,7 +1,7 @@
 vcpkg_from_git(
     OUT_SOURCE_PATH SOURCE_PATH
     URL https://github.com/AeonGames/AeonGUI.git
-    REF 53775d56e0f839fe2b8be1fceb8ee52252a28cb1
+    REF 31841761f82170e6f1b6e99e12f654d5a44fee82
 )
 
 vcpkg_cmake_configure(

@@ -171,6 +171,10 @@ pacboy -S --needed --noconfirm \
     libogg:p \
     libvorbis:p \
     cairo:p \
+    pango:p \
+    libxml2:p \
+    libjpeg-turbo:p \
+    pkg-config:p \
     gtest:p \
     sqlite:p
 ```
