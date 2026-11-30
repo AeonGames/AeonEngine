@@ -691,6 +691,7 @@ namespace AeonGames
         };
         const RequiredFeature required_features[]
         {
+            { supported_features2.features.robustBufferAccess, "robustBufferAccess" },
             { supported_features2.features.multiDrawIndirect, "multiDrawIndirect" },
             { supported_features2.features.drawIndirectFirstInstance, "drawIndirectFirstInstance" },
             { supported_vulkan11_features.shaderDrawParameters, "shaderDrawParameters" },
@@ -796,6 +797,9 @@ namespace AeonGames
         // lets the main pass's colour attachment keep alpha blending while its
         // deferred-specular G-buffer attachments overwrite (no blend).
         VkPhysicalDeviceFeatures enabled_features {};
+        // Some AMD drivers report dynamic storage buffers as unbounded to
+        // OpArrayLength without this feature, bypassing shader bounds checks.
+        enabled_features.robustBufferAccess = VK_TRUE;
         enabled_features.fragmentStoresAndAtomics = VK_TRUE;
         enabled_features.imageCubeArray = VK_TRUE;
         enabled_features.independentBlend = VK_TRUE;

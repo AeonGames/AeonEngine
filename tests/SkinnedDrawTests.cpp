@@ -255,8 +255,8 @@ namespace AeonGames
         const size_t differing = CountDifferingPixels ( rest_pose, skinned );
         EXPECT_EQ ( differing, 0u )
                 << differing << " of " << total
-                << " pixels differ between the rest-pose and identity-skinned draws; the skinned "
-           "vertex buffer is being read with the wrong stride or offset";
+                << " pixels differ between the rest-pose and identity-skinned draws"
+                << " (rest coverage: " << covered << ", skinned coverage: " << CountCoveredPixels ( skinned ) << ")";
 
         renderer.reset();
         DestroyHiddenRenderWindow ( window );

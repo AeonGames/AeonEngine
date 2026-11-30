@@ -245,6 +245,10 @@ For each node, `Node::Skin` may call `VulkanWindow::Skin`, which:
 
 The resulting `SkinnedVertices` accessor is threaded through the render queue and
 bound as the **vertex input** in place of the rest pose during the geometry passes.
+The Vulkan device enables `robustBufferAccess` so GLSL `.length()` sees the
+bound ranges of dynamic storage buffers on AMD drivers that otherwise report
+them as unbounded. Skinning relies on the source range to stop the extra
+invocations in the last workgroup from writing past the output allocation.
 
 ### Step 3 — `BeginRender` → cluster build
 
