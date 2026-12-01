@@ -51,7 +51,7 @@ namespace AeonGames
         image_create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
         image_create_info.queueFamilyIndexCount = 0;
         image_create_info.pQueueFamilyIndices = nullptr;
-        image_create_info.initialLayout = VK_IMAGE_LAYOUT_PREINITIALIZED;
+        image_create_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         if ( VkResult result = vkCreateImage ( mVulkanRenderer.GetDevice(), &image_create_info, nullptr, &mVkImage ) )
         {
             std::ostringstream stream;
@@ -67,7 +67,7 @@ namespace AeonGames
         memory_allocate_info.pNext = nullptr;
         memory_allocate_info.allocationSize = memory_requirements.size;
         memory_allocate_info.memoryTypeIndex = mVulkanRenderer.FindMemoryTypeIndex ( memory_requirements.memoryTypeBits,
-                                               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT );
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT );
         if ( memory_allocate_info.memoryTypeIndex == std::numeric_limits<uint32_t>::max() )
         {
             std::cout << LogLevel::Error << "Unable to find a suitable memory type index" << std::endl;
@@ -254,7 +254,7 @@ namespace AeonGames
         VkCommandBuffer command_buffer = mVulkanRenderer.BeginSingleTimeCommands();
         VkImageMemoryBarrier image_memory_barrier{};
         image_memory_barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        image_memory_barrier.oldLayout = VK_IMAGE_LAYOUT_PREINITIALIZED;
+        image_memory_barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         image_memory_barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         image_memory_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         image_memory_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
