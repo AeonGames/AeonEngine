@@ -19,6 +19,8 @@ env:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      cache-abis: ${{ steps.cache-abis.outputs.abis }}
     permissions:
       contents: read
       packages: write
@@ -76,3 +78,48 @@ jobs:
         cd ${{github.workspace}}/build
         ctest --output-on-failure --verbose -C Debug
       if: matrix.compiler == 'msvc'
+
+    - name: Record vcpkg cache ABIs
+      id: cache-abis
+      if: >-
+        github.repository == 'AeonGames/AeonEngine' && github.ref == 'refs/heads/master' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      continue-on-error: true
+      shell: pwsh
+      run: |
+        $abis = & .\.github\scripts\maintain-nuget-cache.ps1 -VcpkgInstallLog .\build\vcpkg-manifest-install.log
+        "abis=$abis" >> $env:GITHUB_OUTPUT
+
+  nuget-cache-cleanup:
+    name: NuGet cache cleanup
+    needs: build
+    if: >-
+      github.repository == 'AeonGames/AeonEngine' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.build.outputs.cache-abis != ''
+    runs-on: windows-latest
+    timeout-minutes: 10
+    concurrency:
+      group: aeonengine-nuget-cache-cleanup
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Prune stale NuGet cache versions
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ACTIVE_ABIS: ${{ needs.build.outputs.cache-abis }}
+        APPLY_CLEANUP: ${{ vars.AEON_NUGET_CACHE_DELETE }}
+      shell: pwsh
+      run: |
+        $tip = gh api repos/AeonGames/AeonEngine/git/ref/heads/master --jq '.object.sha'
+        if ($LASTEXITCODE -ne 0) { throw 'Could not verify the current master revision.' }
+        if ($tip -cne $env:GITHUB_SHA) {
+            Write-Output 'Skipping cleanup because this build no longer represents master.'
+            exit 0
+        }
+        & .\.github\scripts\maintain-nuget-cache.ps1 -ActiveAbis $env:ACTIVE_ABIS -Apply:($env:APPLY_CLEANUP -ceq 'true')

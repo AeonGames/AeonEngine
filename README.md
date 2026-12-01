@@ -308,6 +308,22 @@ cmake --build build --config Release
 
 Or open the generated `.sln` file in Visual Studio and build from the IDE.
 
+#### MSVC CI NuGet cache retention
+
+The [Windows workflow](.github/workflows/build-windows.yml) previews stale
+vcpkg cache versions after successful builds and tests on `master`. Pull
+requests and superseded builds never run cleanup. It keeps versions from the
+last 90 days, the newest three versions per package, and every ABI used by the
+build. Only allowlisted AeonEngine package families are eligible; review the
+[allowlist](.github/scripts/maintain-nuget-cache.ps1) if AeonGUI starts using
+another family from the shared feed.
+
+Review the **NuGet cache cleanup** job summary before setting the repository
+Actions variable `AEON_NUGET_CACHE_DELETE` to `true`. This enables deletion
+of up to 25 versions per run. Unset the variable to return to dry-run mode.
+Deletion uses the workflow's `GITHUB_TOKEN` and requires AeonEngine to have
+Admin access to each eligible package under **Manage Actions access**.
+
 ### 🍎 macOS
 
 > **Note:** The native Metal renderer requires Apple Silicon, macOS 13+, argument-buffer tier 2,
