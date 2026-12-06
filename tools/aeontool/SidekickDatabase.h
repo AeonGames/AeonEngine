@@ -58,7 +58,6 @@ namespace AeonGames
         std::string mResourcePath{"sidekick/parts"};
         std::string mMeshExtension{"msh"};
         std::string mSkeleton{"sidekick/parts/skeleton.skl"};
-        std::string mPipeline{"shaders/clustered_phong"};
         std::string mMaterial{"sidekick/parts/character.mtl"};
         std::vector<std::pair<std::string, std::string>> mAnimations{};
     };

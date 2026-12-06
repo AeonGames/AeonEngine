@@ -915,6 +915,7 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
         auto eligible = [] ( std::span<const RenderItem> aBatch )
         {
             return !aBatch.empty() && aBatch.front().mSkinnedVertices == nullptr &&
+                   !aBatch.front().mPipeline->UsesMaterialUniform() &&
                    aBatch.front().mMesh->GetIndexCount() != 0;
         };
         aScene.ForEachRenderBatch ( [&] ( std::span<const RenderItem> aBatch )

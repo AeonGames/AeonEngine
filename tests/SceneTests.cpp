@@ -33,7 +33,6 @@ limitations under the License.
 #include "aeongames/Transform.hpp"
 #include "aeongames/Pipeline.hpp"
 #include "aeongames/ProtoBufClasses.hpp"
-#include "pipeline.pb.h"
 #include "scene.pb.h"
 
 using namespace ::testing;
@@ -825,11 +824,11 @@ namespace AeonGames
         EXPECT_EQ ( scene.Serialize(), serialized );
     }
 
-    TEST_F ( SceneTest, MigratesLightingReferenceToExplicitSetting )
+    TEST_F ( SceneTest, RoundTripsExplicitLightingSetting )
     {
         Scene scene;
         EXPECT_FALSE ( scene.IsLightingEnabled() );
-        scene.Deserialize ( "AEONSCN\nlighting_pipeline { path: \"shaders/lighting\" }\n" );
+        scene.Deserialize ( "AEONSCN\nlighting_enabled: true\n" );
         EXPECT_TRUE ( scene.IsLightingEnabled() );
         const auto serialized = scene.Serialize ( false );
         EXPECT_NE ( serialized.find ( "lighting_enabled: true" ), std::string::npos );
@@ -837,7 +836,7 @@ namespace AeonGames
         scene.Deserialize ( serialized );
         EXPECT_TRUE ( scene.IsLightingEnabled() );
 
-        scene.Deserialize ( "AEONSCN\nlighting_pipeline { path: \"shaders/lighting\" }\nlighting_enabled: false\n" );
+        scene.Deserialize ( "AEONSCN\nlighting_enabled: false\n" );
         EXPECT_FALSE ( scene.IsLightingEnabled() );
         scene.SetLightingEnabled ( true );
         scene.Deserialize ( "AEONSCN\nname: \"unlit\"\n" );
@@ -1096,9 +1095,9 @@ namespace AeonGames
         const Pipeline kOpaquePipeline = [] ()
         {
             Pipeline pipeline;
-            PipelineMsg msg;
-            msg.mutable_blend()->set_enabled ( PipelineMsg_Toggle_DISABLED );
-            pipeline.LoadFromPBMsg ( msg );
+            PipelineBlendState state;
+            state.enabled = PipelineToggle::DISABLED;
+            pipeline.SetBlendState ( state );
             return pipeline;
         }();
         const Pipeline* const kPipeline = &kOpaquePipeline;
@@ -1264,19 +1263,16 @@ namespace AeonGames
         camera->SetGlobalTransform ( Transform { Vector3 { 1.0f, 1.0f, 1.0f }, Quaternion {}, Vector3 { 0.0f, 0.0f, 0.0f } } );
         scene.SetCamera ( camera );
 
-        PipelineMsg opaque_msg;
-        opaque_msg.mutable_blend()->set_enabled ( PipelineMsg_Toggle_DISABLED );
+        PipelineBlendState opaque_state;
+        opaque_state.enabled = PipelineToggle::DISABLED;
         Pipeline opaque_pipeline;
-        opaque_pipeline.LoadFromPBMsg ( opaque_msg );
+        opaque_pipeline.SetBlendState ( opaque_state );
 
-        PipelineMsg transparent_msg;
-        transparent_msg.mutable_blend()->set_enabled ( PipelineMsg_Toggle_ENABLED );
-        transparent_msg.mutable_blend()->set_source_color ( PipelineMsg_BlendFactor_BLEND_SOURCE_ALPHA );
-        transparent_msg.mutable_blend()->set_destination_color ( PipelineMsg_BlendFactor_BLEND_ONE_MINUS_SOURCE_ALPHA );
-        transparent_msg.mutable_blend()->set_source_alpha ( PipelineMsg_BlendFactor_BLEND_SOURCE_ALPHA );
-        transparent_msg.mutable_blend()->set_destination_alpha ( PipelineMsg_BlendFactor_BLEND_ONE_MINUS_SOURCE_ALPHA );
+        PipelineBlendState transparent_state;
+        transparent_state.source_alpha = PipelineBlendFactor::SOURCE_ALPHA;
+        transparent_state.destination_alpha = PipelineBlendFactor::ONE_MINUS_SOURCE_ALPHA;
         Pipeline transparent_pipeline;
-        transparent_pipeline.LoadFromPBMsg ( transparent_msg );
+        transparent_pipeline.SetBlendState ( transparent_state );
 
         AddDrawable ( scene, Vector3 { 0.0f, 50.0f, -3.0f }, kMeshA, &opaque_pipeline, kMaterial );
         AddDrawable ( scene, Vector3 { 0.0f, 50.0f, -8.0f }, kMeshA, &transparent_pipeline, kMaterial );

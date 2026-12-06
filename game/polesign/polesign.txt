@@ -1,7 +1,4 @@
 AEONMDL
-default_pipeline {
-    path: "shaders/clustered_phong"
-}
 default_material {
     path: "polesign/materials/default.txt"
 }

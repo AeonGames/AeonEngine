@@ -213,8 +213,8 @@ namespace AeonGames
             }
             database->Open ( ( aResources.mRoot / "library.db" ).string(), Database::OpenMode::ReadWriteCreate );
             database->Execute (
-                "CREATE TABLE character_library(id INTEGER, skeleton TEXT, pipeline TEXT, material TEXT DEFAULT '');"
-                "INSERT INTO character_library(id,skeleton,pipeline) VALUES(1,'" + skeleton_path + "','shaders/clustered_phong');"
+                "CREATE TABLE character_library(id INTEGER, skeleton TEXT, material TEXT DEFAULT '');"
+                "INSERT INTO character_library(id,skeleton) VALUES(1,'" + skeleton_path + "');"
                 "CREATE TABLE character_part(id INTEGER, part_type_id INTEGER, name TEXT, mesh TEXT);"
                 "CREATE TABLE character_part_type(id INTEGER, code TEXT);"
                 "CREATE TABLE character_animation(name TEXT,path TEXT);"

@@ -165,7 +165,7 @@ flowchart TD
     F --> G["Compute: HI-Z BUILD<br/>max-reduce stored depth into the mip chain"]
     G --> H["Compute: LIGHT CULL (stages 1..N)<br/>LightGrid + LightIndexList"]
     H --> I["Compute: SHADING CULL (cull.comp)<br/>frustum + Hi-Z → DrawCommands · DrawCount"]
-    I --> J["Early-Z shading pass (depth LOADed)<br/>clustered_phong → HDR + G-buffer"]
+    I --> J["Early-Z shading pass (depth LOADed)<br/>clustered_lit → HDR + G-buffer"]
     D -->|no| J
     J --> K["Skybox into HDR target"]
     K --> L["Composite pass<br/>deferred specular (prefiltered cube + SSR)<br/>+ ACES + sRGB → swapchain image"]
@@ -484,8 +484,8 @@ Shaders must therefore stay within **8 sets**, which is why the shading pipeline
 
 | Packed set | Bindings |
 | --- | --- |
-| `clustered_phong` set 0 | `Matrices`, `Globals`, `ClusterParams`, `Lights`, `ShadowParams`, `SpotShadowParams`, `PointShadowParams` |
-| `clustered_phong` set 1 | `ShadowMap`, `SpotShadowMap`, `PointShadowMap` |
+| `clustered_lit` set 0 | `Matrices`, `Globals`, `ClusterParams`, `Lights`, `ShadowParams`, `SpotShadowParams`, `PointShadowParams` |
+| `clustered_lit` set 1 | `ShadowMap`, `SpotShadowMap`, `PointShadowMap` |
 
 Reflection names a set after its **binding 0**, so a packed set keeps a stable
 identity (`Matrices`, `ShadowMap`) and `GetDescriptorSetBindingCount` tells the

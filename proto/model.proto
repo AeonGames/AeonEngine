@@ -20,7 +20,8 @@ import "reference.proto";
 message AssemblyMsg
 {
     ReferenceMsg        mesh        = 1;
-	ReferenceMsg        pipeline    = 2;
+    reserved 2;
+    reserved "pipeline";
 	ReferenceMsg        material    = 3;
 }
 
@@ -31,7 +32,8 @@ message AnimationRefMsg
 }
 
 message ModelMsg {
-	ReferenceMsg             default_pipeline         = 1;
+    reserved 1;
+    reserved "default_pipeline";
 	ReferenceMsg             default_material         = 2;
     ReferenceMsg             skeleton                 = 3;
     repeated AssemblyMsg     assembly                 = 4;

@@ -24,7 +24,7 @@ This is the 3rd iteration of the engine, the first one was started circa 1996 an
 - **OpenGL 4.5** — Secondary renderer using core profile. Disabled on macOS (Apple does not support OpenGL 4.5).
 - **Metal 3** — Native renderer for Apple Silicon and macOS 13+, using argument buffers, bindless resources, indirect command buffers, and Metal shader interface metadata generated from the shared GLSL sources.
 - **Shared render protocol** — `Renderer::RenderScene` owns one backend-neutral frame sequence while each plugin implements its API-specific resource binding and command recording: descriptor sets on Vulkan, reflected flat bindings on OpenGL, and argument buffers on Metal.
-- **Compute pipelines** — A unified Pipeline asset can carry both graphics and multiple ordered compute stages. Every backend supports storage buffers and transient per-frame memory; skeletal meshes are skinned on the GPU in a compute pre-pass that writes posed vertices into a buffer the mesh is drawn from.
+- **Compute pipelines** — Engine-owned programs contain ordered compute stages. Every backend supports storage buffers and transient per-frame memory; skeletal meshes are skinned on the GPU in a compute pre-pass.
 - **Clustered Forward+ lighting** — A compute-driven light culling pipeline bins lights into view-space clusters (`cluster_build`), culls them per cluster (`light_cull`, including a cone-vs-cluster test for spot lights), and packs a global light-index list via an atomic allocator. A retained depth pre-pass feeds early-Z and Hi-Z visibility; light culling currently processes every cluster for cross-backend correctness. Per-frame lights are uploaded as an SSBO (cap 4096). A cluster light-count heatmap debug view is available.
 - **GPU visibility and submission** — CPU octree/frustum culling builds the render queue, then Hi-Z compute culling rejects static instances before indirect submission. Vulkan/OpenGL use shared geometry pools; Metal compacts same-mesh batches into indirect command ranges.
 - **Shadows** — Directional, spot, and point-light shadow maps, including cached point shadows and six-face multiview rendering where the backend supports it.
@@ -47,7 +47,7 @@ This is the 3rd iteration of the engine, the first one was started circa 1996 an
 ### Components
 
 - **Camera / FreeCamera / OrbitalCamera / OverTheShoulderCamera** — Fixed, free-fly, orbit, and third-person camera behavior
-- **ModelComponent** — Model rendering component (mesh + material + pipeline)
+- **ModelComponent** — Model rendering component (mesh + material)
 - **PointLight / SpotLight / DirectionalLight** — Scene illumination with radius attenuation and spot-cone falloff
 - **CharacterController** — Movement/turn controller wired to the input system
 
@@ -66,11 +66,11 @@ See [PointLight.h](engine/components/PointLight.h) for accessor bindings and
 
 ### Asset Pipeline
 
-All game assets are serialized using [Protocol Buffers](https://protobuf.dev/), including meshes, materials, pipelines, skeletons, animations, scenes, and models. Shader pipelines under `game/shaders/` and cooked Blender outputs under `game/<asset>/` are generated from sources under `assets/`; edit the source shader or `.blend`, not the generated file.
+Meshes, materials, skeletons, animations, scenes, and models are serialized using [Protocol Buffers](https://protobuf.dev/). Shader stages under `game/shaders/` and cooked Blender outputs are generated from sources under `assets/`; edit the source shader or `.blend`, not the generated file.
 
 ### Tools
 
-- **aeontool** — Command-line utility for asset conversion (binary ↔ text), packaging, base64 encoding, pipeline compilation/variants, game indexes, and character-library transcoding. See [tools/aeontool/README.md](tools/aeontool/README.md).
+- **aeontool** — Command-line utility for asset conversion (binary ↔ text), packaging, base64 encoding, game indexes, and character-library transcoding. See [tools/aeontool/README.md](tools/aeontool/README.md).
 - **WorldEditor** — Qt6-based GUI editor for scene and node hierarchy editing, component management, property inspection, and renderer selection.
 - **Character Creator** - Qt6 modular-character editor with an AeonEngine viewport, outfit/part selection, editable palettes, undo/redo, recipes, and native export. Its optional SideKick resource plugin imports Unity packages directly into memory. See [tools/charactercreator/README.md](tools/charactercreator/README.md).
 - **Blender Addons** — Export meshes, materials, skeletons, animations, models, collisions, images, and complete scenes directly from Blender. The scene exporter preserves instancing and creates light, camera, marker, and environment data. See [tools/blender/README.md](tools/blender/README.md).
@@ -90,7 +90,7 @@ All game assets are serialized using [Protocol Buffers](https://protobuf.dev/), 
 - [Vulkan render pipeline](engine/renderers/vulkan/RENDER_PIPELINE.md) - frame-by-frame clustered Forward+, shadows, GPU culling, HDR, synchronization, and descriptor design
 - [Shader authoring](.github/instructions/shaders.instructions.md) - cross-backend GLSL branches, renderer variants, binding rules, and pipeline regeneration
 - [Blender asset pipeline](tools/blender/README.md) - headless cooks, interactive exporters, scene instancing, and addon packaging
-- [AeonTool command reference](tools/aeontool/README.md) - conversion, packages, pipelines, indexes, and character-library tools
+- [AeonTool command reference](tools/aeontool/README.md) - conversion, packages, indexes, and character-library tools
 
 ---
 
@@ -422,8 +422,7 @@ Renderer names are exactly `OpenGL`, `Vulkan`, and `Metal` where built. Use `-f`
 ## 🔄 Generated Shaders and Blender Assets
 
 Sources under [assets/shadercode](assets/shadercode) generate individual stages under
-`game/shaders/builtin/` and `game/shaders/surfaces/`, plus legacy `.txt`/`.pln` pipelines for
-unmigrated consumers:
+`game/shaders/builtin/` and `game/shaders/surfaces/`:
 
 ```bash
 cmake --build build --target shader-pipelines

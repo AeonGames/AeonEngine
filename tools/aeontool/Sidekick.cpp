@@ -584,10 +584,6 @@ namespace AeonGames
             {
                 mName = value ( i, "--name" );
             }
-            else if ( option == "--pipeline" )
-            {
-                mPipeline = value ( i, "--pipeline" );
-            }
             else if ( option == "--skeleton" )
             {
                 mSkeletonPath = value ( i, "--skeleton" );
@@ -623,7 +619,6 @@ namespace AeonGames
                           << "  -t, --textures <dir>      Directory holding the Synty stock maps (T_ColorMap.png ...)\n"
                           << "                            used to seed texels no colour property owns\n"
                           << "  -n, --name <name>         Asset base name (default: the recipe's Name field)\n"
-                          << "      --pipeline <path>     default_pipeline reference (default: shaders/clustered_phong)\n"
                           << "      --skeleton <path>     Skeleton reference (default: <prefix>/skeletons/skeleton.skl)\n"
                           << "      --mesh-extension <e>  Extension of the mesh assets to reference (default: msh)\n"
                           << "  -a, --animation <n>=<f>   Reference animation <n> at <prefix>/animations/<f>;\n"
@@ -768,7 +763,6 @@ namespace AeonGames
         WriteMessage ( material, ( output / "materials" / ( mName + material_extension ) ).string(), "AEONMTL", mBinary );
 
         ModelMsg model{};
-        model.mutable_default_pipeline()->set_path ( mPipeline );
         model.mutable_default_material()->set_path ( material_reference );
         model.mutable_skeleton()->set_path ( mSkeletonPath );
         for ( const Part& part : recipe.mParts )

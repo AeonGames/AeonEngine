@@ -1,23 +1,6 @@
 AEONMTL
+surface_shader: "unlit"
 property {
-  name: "LightPosition"
-  vector3 {
-    x: 0
-    y: 0
-    z: 0
-  }
-}
-property {
-  name: "Kd"
-  vector3 {
-    x: 1
-    y: 1
-    z: 1
-  }
-}
-sampler {
-  name: "DiffuseMap"
-  image {
-	  path: "images/orange.png"
-  }
+  name: "BaseColorFactor"
+  vector4 { x: 1 y: 0.647059 z: 0 w: 1 }
 }

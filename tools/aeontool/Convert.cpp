@@ -21,7 +21,6 @@ limitations under the License.
 #include "aeongames/ProtoBufClasses.hpp"
 #include "aeongames/Platform.hpp"
 #include <google/protobuf/text_format.h>
-#include "pipeline.pb.h"
 #include "material.pb.h"
 #include "mesh.pb.h"
 #include "skeleton.pb.h"
@@ -51,7 +50,6 @@ limitations under the License.
 #include "sys/stat.h"
 #endif
 #include "Convert.h"
-#include "CodeFieldValuePrinter.hpp"
 
 /** @todo This code may benefit from ProtoBufHelpers.h,
     but by doing so, it must become public
@@ -489,7 +487,6 @@ namespace AeonGames
     int Convert::operator() ( int argc, char** argv )
     {
         ProcessArgs ( argc, argv );
-        PipelineMsg pipeline_buffer;
         MaterialMsg material_buffer;
         MeshMsg mesh_buffer;
         SkeletonMsg skeleton_buffer;
@@ -518,13 +515,6 @@ namespace AeonGames
             // Determine file properties
             switch ( GetFileType ( magick_number ) )
             {
-            /* coverity[unterminated_case] */
-            case FileType::AEONPLNB:
-                binary_input = true;
-            /* coverity[fallthrough] */
-            case FileType::AEONPLNT:
-                message = &pipeline_buffer;
-                break;
             /* coverity[unterminated_case] */
             case FileType::AEONMTLB:
                 binary_input = true;
@@ -626,20 +616,6 @@ namespace AeonGames
                 // Write Text Version
                 google::protobuf::TextFormat::Printer printer;
 
-                // Try to print shader code in a more human readable format.
-                if ( message == &pipeline_buffer )
-                {
-                    for ( int i = 1; i <= pipeline_buffer.GetDescriptor()->field_count() ; ++i )
-                    {
-                        if ( !printer.RegisterFieldValuePrinter (
-                                 pipeline_buffer.GetDescriptor()->FindFieldByNumber ( i ),
-                                 new CodeFieldValuePrinter ) )
-                        {
-                            std::cout << "Failed to register field value printer." << std::endl;
-                        }
-                    }
-                }
-
                 // Print Vertex buffers in a more human readable format.
                 if ( ( message == &mesh_buffer ) && ( !printer.RegisterFieldValuePrinter (
                         mesh_buffer.GetDescriptor()->FindFieldByName ( "VertexBuffer" ),
@@ -689,12 +665,7 @@ namespace AeonGames
         {
             const char* type = aMagic + 4;
             // This looks like an AeonEngine file, now determine which one.
-            if ( strncmp ( type, "PLN", 3 ) == 0 )
-            {
-                retval = ( type[3] == '\0' ) ? Convert::FileType::AEONPLNB :
-                         Convert::FileType::AEONPLNT;
-            }
-            else if ( strncmp ( type, "MTL", 3 ) == 0 )
+            if ( strncmp ( type, "MTL", 3 ) == 0 )
             {
                 retval = ( type[3] == '\0' ) ? Convert::FileType::AEONMTLB :
                          Convert::FileType::AEONMTLT;

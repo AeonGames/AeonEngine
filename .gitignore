@@ -64,13 +64,8 @@ tags
 # Generated files
 game/images/*.svg
 game/config
-# Generated shader pipelines: packed from assets/shadercode by the
-# shader-pipelines target and converted to .pln by game-assets. (diffuse.txt and
-# diffuse_vertex_color.txt are hand-authored pre-migration and stay committed;
-# the binary .pln are covered by *.pln above.)
-game/shaders/*.txt
-game/shaders/surfaces/
-game/shaders/builtin/
+# Generated shader stages and Metal reflection.
+game/shaders/
 game/**/*.png
 # Environment maps are cooked into the game tree from the source under assets/.
 game/**/*.hdr

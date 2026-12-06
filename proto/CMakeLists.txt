@@ -28,7 +28,7 @@ add_library(ProtoBufClasses SHARED
   sampler.proto
   mesh.proto
   skeleton.proto
-  pipeline.proto
+  shader_interface.proto
   material.proto
   model.proto
   modelcontroller.proto

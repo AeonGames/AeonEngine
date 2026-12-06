@@ -41,8 +41,6 @@ namespace AeonGames
         enum class FileType
         {
             UNKNOWN = 0,
-            AEONPLNB,
-            AEONPLNT,
             AEONMTLB,
             AEONMTLT,
             AEONMSHB,

@@ -25,7 +25,6 @@ limitations under the License.
 #pragma warning( disable : PROTOBUF_WARNINGS )
 #endif
 #include "reference.pb.h"
-#include "pipeline.pb.h"
 #include "property.pb.h"
 #include "vector3.pb.h"
 #include "quaternion.pb.h"
@@ -128,45 +127,6 @@ namespace AeonGames
         }
         return Property{};
     }
-#if 0
-    size_t GetUniformBufferSize ( const PipelineMsg& aPipelineMsg )
-    {
-        size_t size = 0;
-        for ( auto& i : aPipelineMsg.uniform() )
-        {
-            switch ( i.type() )
-            {
-            case UniformDescriptorMsg::SCALAR_FLOAT:
-                size += ( size % sizeof ( float ) ) ? sizeof ( float ) - ( size % sizeof ( float ) ) : 0; // Align to float
-                size += sizeof ( float );
-                break;
-            case UniformDescriptorMsg::SCALAR_UINT:
-                size += ( size % sizeof ( uint32_t ) ) ? sizeof ( uint32_t ) - ( size % sizeof ( uint32_t ) ) : 0; // Align to uint
-                size += sizeof ( uint32_t );
-                break;
-            case UniformDescriptorMsg::SCALAR_INT:
-                size += ( size % sizeof ( int32_t ) ) ? sizeof ( int32_t ) - ( size % sizeof ( int32_t ) ) : 0; // Align to int
-                size += sizeof ( int32_t );
-                break;
-            case UniformDescriptorMsg::VECTOR_FLOAT_2:
-                size += ( size % ( sizeof ( float ) * 2 ) ) ? ( sizeof ( float ) * 2 ) - ( size % ( sizeof ( float ) * 2 ) ) : 0; // Align to 2 floats
-                size += sizeof ( float ) * 2;
-                break;
-            case UniformDescriptorMsg::VECTOR_FLOAT_3:
-                size += ( size % ( sizeof ( float ) * 4 ) ) ? ( sizeof ( float ) * 4 ) - ( size % ( sizeof ( float ) * 4 ) ) : 0; // Align to 4 floats
-                size += sizeof ( float ) * 3;
-                break;
-            case UniformDescriptorMsg::VECTOR_FLOAT_4:
-                size += ( size % ( sizeof ( float ) * 4 ) ) ? ( sizeof ( float ) * 4 ) - ( size % ( sizeof ( float ) * 4 ) ) : 0; // Align to 4 floats
-                size += sizeof ( float ) * 4;
-                break;
-            default:
-                break;
-            }
-        }
-        return size + ( size % ( sizeof ( float ) * 4 ) ) ? ( sizeof ( float ) * 4 ) - ( size % ( sizeof ( float ) * 4 ) ) : 0; // align the final value to 4 float
-    }
-#endif
     Material::UniformKeyValue UniformVariableToKeyValue ( const UniformVariableMsg& aUniformVariable )
     {
         switch ( aUniformVariable.value_case() )

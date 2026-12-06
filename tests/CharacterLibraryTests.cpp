@@ -36,7 +36,7 @@ namespace AeonGames
         constexpr char kSchema[] =
             "CREATE TABLE character_library ("
             " id INTEGER PRIMARY KEY CHECK ( id = 1 ),"
-            " skeleton TEXT NOT NULL, pipeline TEXT NOT NULL, material TEXT NOT NULL );"
+            " skeleton TEXT NOT NULL, material TEXT NOT NULL );"
             "CREATE TABLE character_animation ( name TEXT PRIMARY KEY, path TEXT NOT NULL );"
             "CREATE TABLE character_faction ( id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE );"
             "CREATE TABLE character_part_type ("
@@ -76,8 +76,7 @@ namespace AeonGames
                 mDatabase->Open ( ( mRoot / "characters.db" ).string(), Database::OpenMode::ReadWriteCreate );
                 mDatabase->Execute ( kSchema );
                 mDatabase->Execute (
-                    "INSERT INTO character_library VALUES ( 1, 'aerin/skeletons/skeleton',"
-                    " 'shaders/clustered_phong', 'aerin/materials/body' );"
+                    "INSERT INTO character_library VALUES ( 1, 'aerin/skeletons/skeleton', 'aerin/materials/body' );"
                     "INSERT INTO character_animation VALUES ( 'Idle', 'aerin/animations/Idle' );"
                     "INSERT INTO character_faction VALUES ( 1, 'Villagers' ), ( 2, 'Guards' );"
                     "INSERT INTO character_part_type VALUES ( 1, 'TORS', 'Torso' ), ( 2, 'LEGS', 'Legs' );"

@@ -6,16 +6,14 @@ applyTo: "assets/shadercode/**"
 # AeonEngine shader authoring
 
 Sources here are the **only** hand-edited shader files. `game/shaders/` contains generated stages
-and legacy pipelines (gitignored, absent on a fresh checkout) — never edit them.
+and Metal reflection (gitignored, absent on a fresh checkout) — never edit them.
 
 ## Workflow
 
 1. Edit or add a `.vert` / `.frag` / `.comp` / `.geom` / `.tesc` / `.tese` here.
-2. Register the pipeline in the `PIPELINES` list of
-   [assets/shadercode/CMakeLists.txt](../../assets/shadercode/CMakeLists.txt). Entry format:
-   `"<name>|<stage>=<file>|…"`, plus optional `topology=<TRIANGLE|LINE>`,
-   `<Renderer>:<stage>=<file>` for a per-renderer variant, and `<Renderer>:<stage>` to disable a
-   stage for that renderer.
+2. Add built-in stages to `BUILTIN_SHADER_STAGES` in
+   [CMakeLists.txt](../../assets/shadercode/CMakeLists.txt). Pass stage selection and render state
+   are defined in [Pipeline.cpp](../../engine/core/Pipeline.cpp).
 3. Rebuild: `cd mingw64 && make shader-pipelines` on MSYS2, or
   `cmake --build clang64 --target shader-pipelines` on macOS.
 4. Verify every built backend: `game -r OpenGL …`, `game -r Vulkan …`, and on Apple Silicon

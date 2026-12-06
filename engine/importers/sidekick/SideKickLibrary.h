@@ -68,7 +68,6 @@ namespace AeonGames
         SkeletonMsg mSkeletonMessage;
         ResourceId mSkeleton;
         std::string mNativeSkeleton;
-        std::string mPipeline{"shaders/clustered_phong"};
         std::vector<std::filesystem::path> mPackages;
         std::filesystem::path mDatabase;
         uint64_t mGeneration{};

@@ -24,7 +24,6 @@ set(AEONTOOL_HEADERS
   Convert.h
   Pack.h
   Base64.h
-  PipelineTool.h
   Index.h
   Sidekick.h
   SidekickDatabase.h
@@ -34,7 +33,6 @@ set(AEONTOOL_SOURCES
   Convert.cpp
   Pack.cpp
   Base64.cpp
-  PipelineTool.cpp
   Index.cpp
   Sidekick.cpp
   SidekickDatabase.cpp

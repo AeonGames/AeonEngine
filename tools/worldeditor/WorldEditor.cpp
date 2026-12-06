@@ -75,16 +75,6 @@ namespace AeonGames
         return mRenderer.get();
     }
 
-    static void LoadPipeline ( Pipeline& aPipeline, const std::string& aFileName )
-    {
-        QFile pipeline_file ( aFileName.c_str() );
-        if ( !pipeline_file.open ( QIODevice::ReadOnly ) )
-        {
-            throw std::runtime_error ( "Unable to open pipeline." );
-        }
-        QByteArray pipeline_byte_array = pipeline_file.readAll();
-        aPipeline.LoadFromMemory ( pipeline_byte_array.data(), pipeline_byte_array.size() );
-    }
     static void LoadMaterial ( Material& aMaterial, const std::string& aFileName )
     {
         QFile material_file ( aFileName.c_str() );
@@ -171,8 +161,8 @@ namespace AeonGames
             mSolidColorMaterial = std::make_unique<Material>();
 
             LoadMaterial ( *mSolidColorMaterial, ":/materials/solidcolor.mtl" );
-            LoadPipeline ( *mGridPipeline, ":/pipelines/grid.pln" );
-            LoadPipeline ( *mSolidColorPipeline, ":/pipelines/solid_color.pln" );
+            mGridPipeline->LoadBuiltin ( BuiltinProgram::EDITOR_GRID );
+            mSolidColorPipeline->LoadBuiltin ( BuiltinProgram::SOLID_COLOR );
             LoadMaterial ( *mXGridMaterial, ":/materials/grid.mtl" );
 
             mXGridMaterial->Set ( { "Scale", Vector3{static_cast<float> ( Scale.width() ), static_cast<float> ( Scale.height() ), 1.0f} } );

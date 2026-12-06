@@ -26,10 +26,8 @@ limitations under the License.
 #include <unordered_map>
 #include <vector>
 #include "aeongames/ProtoBufClasses.hpp"
-#include "CodeFieldValuePrinter.hpp"
-#include "pipeline.pb.h"
+#include "shader_interface.pb.h"
 #include <google/protobuf/struct.pb.h>
-#include <google/protobuf/text_format.h>
 #include <google/protobuf/util/json_util.h>
 #include "MetalShaderTool.h"
 
@@ -43,101 +41,16 @@ namespace AeonGames
         {
             const char* glslang_name;
             const char* entry_name;
-            PipelineMsg_ShaderInterface_Stage stage;
+            ShaderInterfaceMsg_Stage stage;
         };
 
-        constexpr std::array<StageDescription, 6> kStages
+        constexpr std::array<StageDescription, 3> kStages
         {
             {
-                {"vert", "aeon_vertex", PipelineMsg_ShaderInterface_Stage_STAGE_VERTEX},
-                {"frag", "aeon_fragment", PipelineMsg_ShaderInterface_Stage_STAGE_FRAGMENT},
-                {"comp", "aeon_compute", PipelineMsg_ShaderInterface_Stage_STAGE_COMPUTE},
-                {"tesc", "aeon_tess_control", PipelineMsg_ShaderInterface_Stage_STAGE_TESS_CONTROL},
-                {"tese", "aeon_tess_evaluation", PipelineMsg_ShaderInterface_Stage_STAGE_TESS_EVALUATION},
-                {"geom", "aeon_geometry", PipelineMsg_ShaderInterface_Stage_STAGE_GEOMETRY}
+                {"vert", "aeon_vertex", ShaderInterfaceMsg_Stage_STAGE_VERTEX},
+                {"frag", "aeon_fragment", ShaderInterfaceMsg_Stage_STAGE_FRAGMENT},
+                {"comp", "aeon_compute0", ShaderInterfaceMsg_Stage_STAGE_COMPUTE}
             }};
-
-        bool RendererInSet ( std::string_view aSet, std::string_view aRenderer )
-        {
-            size_t start = 0;
-            while ( true )
-            {
-                const size_t comma = aSet.find ( ',', start );
-                const size_t end = comma == std::string_view::npos ? aSet.size() : comma;
-                if ( aSet.substr ( start, end - start ) == aRenderer )
-                {
-                    return true;
-                }
-                if ( comma == std::string_view::npos )
-                {
-                    return false;
-                }
-                start = comma + 1;
-            }
-        }
-
-        template<typename Map>
-        const typename Map::mapped_type* ResolveVariant ( const Map& aVariants, std::string_view aRenderer )
-        {
-            for ( const auto& entry : aVariants )
-            {
-                if ( !entry.first.empty() && RendererInSet ( entry.first, aRenderer ) )
-                {
-                    return &entry.second;
-                }
-            }
-            const auto it = aVariants.find ( std::string{} );
-            return it != aVariants.end() ? &it->second : nullptr;
-        }
-
-        template<typename Map>
-        void RemoveRendererFromSelectors ( Map* aVariants, std::string_view aRenderer )
-        {
-            std::vector<std::string> erase_keys;
-            std::vector<std::pair<std::string, typename Map::mapped_type>> replacements;
-            for ( const auto& entry : *aVariants )
-            {
-                if ( entry.first.empty() || !RendererInSet ( entry.first, aRenderer ) )
-                {
-                    continue;
-                }
-                std::string remaining;
-                std::string_view selector{entry.first};
-                size_t start = 0;
-                while ( true )
-                {
-                    const size_t comma = selector.find ( ',', start );
-                    const size_t end = comma == std::string_view::npos ? selector.size() : comma;
-                    const std::string_view name = selector.substr ( start, end - start );
-                    if ( name != aRenderer )
-                    {
-                        if ( !remaining.empty() )
-                        {
-                            remaining += ',';
-                        }
-                        remaining.append ( name );
-                    }
-                    if ( comma == std::string_view::npos )
-                    {
-                        break;
-                    }
-                    start = comma + 1;
-                }
-                erase_keys.push_back ( entry.first );
-                if ( !remaining.empty() )
-                {
-                    replacements.emplace_back ( std::move ( remaining ), entry.second );
-                }
-            }
-            for ( const std::string& key : erase_keys )
-            {
-                aVariants->erase ( key );
-            }
-            for ( auto& replacement : replacements )
-            {
-                ( *aVariants ) [replacement.first] = std::move ( replacement.second );
-            }
-        }
 
         std::string ReadFile ( const std::filesystem::path& aPath )
         {
@@ -223,8 +136,8 @@ namespace AeonGames
         }
 
         void AddResources ( const google::protobuf::Struct& aReflection, const char* aKey,
-                            PipelineMsg_ShaderResource_Type aType,
-                            PipelineMsg_ShaderInterface* aInterface )
+                            ShaderInterfaceMsg_Resource_Type aType,
+                            ShaderInterfaceMsg* aInterface )
         {
             const google::protobuf::Value* resources = Field ( aReflection, aKey );
             if ( resources == nullptr || resources->kind_case() != google::protobuf::Value::kListValue )
@@ -238,7 +151,7 @@ namespace AeonGames
                     continue;
                 }
                 const google::protobuf::Struct& source = value.struct_value();
-                PipelineMsg_ShaderResource* resource = aInterface->add_resource();
+                auto* resource = aInterface->add_resource();
                 resource->set_name ( String ( source, "name" ) );
                 resource->set_set ( Number ( source, "set" ) );
                 resource->set_binding ( Number ( source, "binding" ) );
@@ -248,7 +161,7 @@ namespace AeonGames
         }
 
         void PopulateReflection ( const std::filesystem::path& aPath,
-                                  PipelineMsg_ShaderInterface* aInterface )
+                                  ShaderInterfaceMsg* aInterface )
         {
             google::protobuf::Struct reflection;
             const auto status = google::protobuf::util::JsonStringToMessage ( ReadFile ( aPath ), &reflection );
@@ -283,12 +196,12 @@ namespace AeonGames
                 }
                 aInterface->set_fragment_output_count ( output_count );
             }
-            AddResources ( reflection, "ubos", PipelineMsg_ShaderResource_Type_UNIFORM_BUFFER, aInterface );
-            AddResources ( reflection, "ssbos", PipelineMsg_ShaderResource_Type_STORAGE_BUFFER, aInterface );
-            AddResources ( reflection, "textures", PipelineMsg_ShaderResource_Type_COMBINED_IMAGE_SAMPLER, aInterface );
-            AddResources ( reflection, "separate_images", PipelineMsg_ShaderResource_Type_SAMPLED_IMAGE, aInterface );
-            AddResources ( reflection, "separate_samplers", PipelineMsg_ShaderResource_Type_SAMPLER, aInterface );
-            AddResources ( reflection, "images", PipelineMsg_ShaderResource_Type_STORAGE_IMAGE, aInterface );
+            AddResources ( reflection, "ubos", ShaderInterfaceMsg_Resource_Type_UNIFORM_BUFFER, aInterface );
+            AddResources ( reflection, "ssbos", ShaderInterfaceMsg_Resource_Type_STORAGE_BUFFER, aInterface );
+            AddResources ( reflection, "textures", ShaderInterfaceMsg_Resource_Type_COMBINED_IMAGE_SAMPLER, aInterface );
+            AddResources ( reflection, "separate_images", ShaderInterfaceMsg_Resource_Type_SAMPLED_IMAGE, aInterface );
+            AddResources ( reflection, "separate_samplers", ShaderInterfaceMsg_Resource_Type_SAMPLER, aInterface );
+            AddResources ( reflection, "images", ShaderInterfaceMsg_Resource_Type_STORAGE_IMAGE, aInterface );
             const google::protobuf::Value* inputs = Field ( reflection, "inputs" );
             if ( inputs != nullptr && inputs->kind_case() == google::protobuf::Value::kListValue )
             {
@@ -300,67 +213,32 @@ namespace AeonGames
                     }
                     const google::protobuf::Struct& source = value.struct_value();
                     const std::string type = String ( source, "type" );
-                    PipelineMsg_ShaderInterface_Input* input = aInterface->add_input();
+                    auto* input = aInterface->add_input();
                     input->set_name ( String ( source, "name" ) );
                     input->set_location ( Number ( source, "location" ) );
                     input->set_components ( !type.empty() && std::isdigit ( static_cast<unsigned char> ( type.back() ) )
                                             ? static_cast<uint32_t> ( type.back() - '0' ) : 1u );
                     input->set_scalar_type (
-                        type.starts_with ( "u" ) ? PipelineMsg_ShaderInterface_Input_ScalarType_SCALAR_UINT :
-                        type.starts_with ( "i" ) ? PipelineMsg_ShaderInterface_Input_ScalarType_SCALAR_INT :
-                        PipelineMsg_ShaderInterface_Input_ScalarType_SCALAR_FLOAT );
+                        type.starts_with ( "u" ) ? ShaderInterfaceMsg_Input_ScalarType_SCALAR_UINT :
+                        type.starts_with ( "i" ) ? ShaderInterfaceMsg_Input_ScalarType_SCALAR_INT :
+                        ShaderInterfaceMsg_Input_ScalarType_SCALAR_FLOAT );
                 }
             }
         }
 
-        void AssignMetalArgumentBindings ( PipelineMsg_ShaderInterface* aInterface )
+        void AssignMetalArgumentBindings ( ShaderInterfaceMsg* aInterface )
         {
             std::unordered_map<uint32_t, uint32_t> next_binding;
-            for ( PipelineMsg_ShaderResource& resource : *aInterface->mutable_resource() )
+            for ( auto& resource : *aInterface->mutable_resource() )
             {
                 uint32_t& binding = next_binding[resource.set()];
                 resource.set_binding ( binding );
                 const uint32_t count = std::max ( 1u, resource.count() );
-                binding += resource.type() == PipelineMsg_ShaderResource_Type_COMBINED_IMAGE_SAMPLER
+                binding += resource.type() == ShaderInterfaceMsg_Resource_Type_COMBINED_IMAGE_SAMPLER
                            ? count * 2 : count;
             }
         }
 
-        void ReadPipeline ( const std::filesystem::path& aPath, PipelineMsg& aPipeline )
-        {
-            std::ifstream stream ( aPath, std::ios::binary );
-            std::string magic;
-            std::getline ( stream, magic );
-            if ( magic != "AEONPLN" )
-            {
-                throw std::runtime_error ( "input is not an AEONPLN text pipeline: " + aPath.string() );
-            }
-            const std::string text { std::istreambuf_iterator<char> ( stream ), std::istreambuf_iterator<char>() };
-            if ( !google::protobuf::TextFormat::ParseFromString ( text, &aPipeline ) )
-            {
-                throw std::runtime_error ( "failed to parse pipeline: " + aPath.string() );
-            }
-        }
-
-        void WritePipeline ( const std::filesystem::path& aPath, const PipelineMsg& aPipeline )
-        {
-            google::protobuf::TextFormat::Printer printer;
-            for ( int field_number = 1; field_number <= aPipeline.GetDescriptor()->field_count(); ++field_number )
-            {
-                const auto* field = aPipeline.GetDescriptor()->FindFieldByNumber ( field_number );
-                if ( field != nullptr )
-                {
-                    printer.RegisterFieldValuePrinter ( field, new CodeFieldValuePrinter );
-                }
-            }
-            std::string text;
-            if ( !printer.PrintToString ( aPipeline, &text ) )
-            {
-                throw std::runtime_error ( "failed to serialize Metal pipeline" );
-            }
-            std::filesystem::create_directories ( aPath.parent_path() );
-            WriteFile ( aPath, std::string {"AEONPLN\n"} + text );
-        }
     }
 
     void MetalShaderTool::ProcessArguments ( int aArgumentCount, char** aArguments )
@@ -385,13 +263,12 @@ namespace AeonGames
             else throw std::runtime_error ( "unknown option " + std::string {option} );
         }
         if ( mInput.empty() || mOutput.empty() || mWorkDirectory.empty() ||
-             mGlslang.empty() || mSpirvCross.empty() || mMetalCompiler.empty() || mSdkRoot.empty() )
+             mGlslang.empty() || mSpirvCross.empty() || mMetalCompiler.empty() || mSdkRoot.empty() ||
+             mInterfaceOutput.empty() )
         {
-            throw std::runtime_error ( "required options: --input --output --work-dir --glslang --spirv-cross --metal-compiler --sdk-root" );
+            throw std::runtime_error ( "required options: --stage --input --output --interface --work-dir --glslang --spirv-cross --metal-compiler --sdk-root" );
         }
-        if ( mStandaloneStage.empty() != mInterfaceOutput.empty() ||
-             ( !mStandaloneStage.empty() && mStandaloneStage != "vert" &&
-               mStandaloneStage != "frag" && mStandaloneStage != "comp" ) )
+        if ( mStandaloneStage != "vert" && mStandaloneStage != "frag" && mStandaloneStage != "comp" )
         {
             throw std::runtime_error ( "standalone stages require --stage vert|frag|comp and --interface <output>" );
         }
@@ -402,105 +279,58 @@ namespace AeonGames
         ProcessArguments ( aArgumentCount, aArguments );
         std::filesystem::create_directories ( mWorkDirectory );
 
-        auto compile = [&] ( const std::string & aSource, const StageDescription & aStage,
-                             uint32_t aComputeIndex, PipelineMsg_ShaderInterface & aInterface ) -> std::string
+        const StageDescription& stage = kStages[mStandaloneStage == "vert" ? 0 : mStandaloneStage == "frag" ? 1 : 2];
+        const std::string source = ReadFile ( mInput );
+        ShaderInterfaceMsg interface;
+        const auto compile = [&]
         {
-            const std::string suffix = std::string {aStage.glslang_name} + std::to_string ( aComputeIndex );
+            const std::string suffix = stage.glslang_name;
             const std::filesystem::path source_path = mWorkDirectory / ( suffix + ".glsl" );
             const std::filesystem::path spirv_path = mWorkDirectory / ( suffix + ".spv" );
             const std::filesystem::path msl_path = mWorkDirectory / ( suffix + ".metal" );
             const std::filesystem::path air_path = mWorkDirectory / ( suffix + ".air" );
             const std::filesystem::path reflection_path = mWorkDirectory / ( suffix + ".json" );
-            WriteFile ( source_path, aSource );
+            WriteFile ( source_path, source );
             Run ( {
-                mGlslang, "-V", "--target-env", "vulkan1.2", "-DMETAL=1", "-S", aStage.glslang_name,
+                mGlslang, "-V", "--target-env", "vulkan1.2", "-DMETAL=1", "-S", stage.glslang_name,
                 source_path.string(), "-o", spirv_path.string() } );
             Run ( {mSpirvCross, spirv_path.string(), "--reflect", "--output", reflection_path.string() } );
-            std::string entry_name = aStage.entry_name;
-            if ( aStage.stage == PipelineMsg_ShaderInterface_Stage_STAGE_COMPUTE )
-            {
-                entry_name += std::to_string ( aComputeIndex );
-            }
             std::vector<std::string> cross_arguments
             {
                 mSpirvCross, spirv_path.string(), "--msl", "--msl-version", "30000",
                                        "--msl-argument-buffers", "--msl-argument-buffer-tier", "2",
-                                       "--rename-entry-point", "main", entry_name, aStage.glslang_name,
+                                       "--rename-entry-point", "main", stage.entry_name, stage.glslang_name,
                                        "--output", msl_path.string()
             };
-            if ( aSource.find ( "global_textures[]" ) != std::string::npos )
+            if ( source.find ( "global_textures[]" ) != std::string::npos )
             {
                 // Runtime-sized texture/sampler arrays must live in a device
                 // argument buffer on Metal; set 2 is the engine's bindless set.
                 cross_arguments.insert ( cross_arguments.end() - 2,
                 { "--msl-device-argument-buffer", "2" } );
             }
-            if ( aSource.find ( "gl_ViewIndex" ) != std::string::npos )
+            if ( source.find ( "gl_ViewIndex" ) != std::string::npos )
             {
                 cross_arguments.insert ( cross_arguments.end() - 2, "--msl-multiview" );
             }
             Run ( cross_arguments );
             Run ( {mMetalCompiler, "-isysroot", mSdkRoot, "-std=metal3.0", "-c",
                    msl_path.string(), "-o", air_path.string() } );
-            aInterface.set_stage ( aStage.stage );
-            aInterface.set_compute_stage_index ( aComputeIndex );
-            aInterface.set_entry_point ( entry_name );
-            PopulateReflection ( reflection_path, &aInterface );
-            AssignMetalArgumentBindings ( &aInterface );
+            interface.set_stage ( stage.stage );
+            interface.set_entry_point ( stage.entry_name );
+            PopulateReflection ( reflection_path, &interface );
+            AssignMetalArgumentBindings ( &interface );
             return ReadFile ( msl_path );
         };
 
-        if ( !mStandaloneStage.empty() )
+        const std::string msl = compile();
+        std::string metadata;
+        if ( !interface.SerializeToString ( &metadata ) )
         {
-            const StageDescription& stage = kStages[mStandaloneStage == "vert" ? 0 : mStandaloneStage == "frag" ? 1 : 2];
-            PipelineMsg_ShaderInterface interface;
-            const std::string source = compile ( ReadFile ( mInput ), stage, 0, interface );
-            std::string metadata;
-            if ( !interface.SerializeToString ( &metadata ) )
-            {
-                throw std::runtime_error ( "failed to serialize Metal stage interface: " + mInterfaceOutput.string() );
-            }
-            WriteFile ( mOutput, source );
-            WriteFile ( mInterfaceOutput, metadata );
-            return 0;
+            throw std::runtime_error ( "failed to serialize Metal stage interface: " + mInterfaceOutput.string() );
         }
-
-        PipelineMsg pipeline;
-        ReadPipeline ( mInput, pipeline );
-        PipelineMsg_ShaderInterfaces& interfaces = ( *pipeline.mutable_shader_interface() ) ["Metal"];
-        interfaces.clear_stage();
-
-        auto process_graphics = [&] ( auto * aVariants, const StageDescription & aStage )
-        {
-            const std::string* resolved = ResolveVariant ( *aVariants, "Metal" );
-            if ( resolved == nullptr )
-            {
-                return;
-            }
-            const std::string source = *resolved;
-            RemoveRendererFromSelectors ( aVariants, "Metal" );
-            ( *aVariants ) ["Metal"] = source.empty() ? std::string{} :
-                                       compile ( source, aStage, 0, *interfaces.add_stage() );
-        };
-        process_graphics ( pipeline.mutable_vert(), kStages[0] );
-        process_graphics ( pipeline.mutable_frag(), kStages[1] );
-        process_graphics ( pipeline.mutable_tesc(), kStages[3] );
-        process_graphics ( pipeline.mutable_tese(), kStages[4] );
-        process_graphics ( pipeline.mutable_geom(), kStages[5] );
-
-        const PipelineMsg_ComputeStages* resolved_compute = ResolveVariant ( pipeline.comp(), "Metal" );
-        if ( resolved_compute != nullptr )
-        {
-            const std::vector<std::string> sources ( resolved_compute->stage().begin(), resolved_compute->stage().end() );
-            RemoveRendererFromSelectors ( pipeline.mutable_comp(), "Metal" );
-            PipelineMsg_ComputeStages& metal_compute = ( *pipeline.mutable_comp() ) ["Metal"];
-            metal_compute.clear_stage();
-            for ( uint32_t i = 0; i < sources.size(); ++i )
-            {
-                metal_compute.add_stage ( compile ( sources[i], kStages[2], i, *interfaces.add_stage() ) );
-            }
-        }
-        WritePipeline ( mOutput, pipeline );
+        WriteFile ( mOutput, msl );
+        WriteFile ( mInterfaceOutput, metadata );
         return 0;
     }
 }

@@ -47,8 +47,8 @@ namespace AeonGames
         {
             const std::string directory = "shaders/surfaces/";
             const std::string fragment = directory + std::string {aName} + ".frag";
-            const ResourceId id { "Pipeline"_crc32, fragment };
-            if ( id.Cast<Pipeline>() != nullptr )
+            const ResourceId id { "SurfaceProgram"_crc32, fragment };
+            if ( GetResource ( id.GetPath() ).Get<Pipeline>() != nullptr )
             {
                 return id;
             }
@@ -62,13 +62,6 @@ namespace AeonGames
             return id;
         }
 
-        bool IsStockShadingPipeline ( uint32_t aPath )
-        {
-            return aPath == 0 ||
-                   aPath == "shaders/clustered_phong"_crc32 ||
-                   aPath == "shaders/clustered_phong.txt"_crc32 ||
-                   aPath == "shaders/clustered_phong.pln"_crc32;
-        }
     }
 
     Model::Model()
@@ -83,14 +76,7 @@ namespace AeonGames
 
     void Model::LoadFromPBMsg ( const ModelMsg& aModelMsg )
     {
-        ResourceId default_pipeline{};
         ResourceId default_material{};
-
-        // Default Pipeline ---------------------------------------------------------------------
-        if ( aModelMsg.has_default_pipeline() )
-        {
-            default_pipeline = {"Pipeline"_crc32, GetReferenceMsgId ( aModelMsg.default_pipeline() ) } ;
-        }
 
         // Default Material ---------------------------------------------------------------------
         if ( aModelMsg.has_default_material() )
@@ -110,18 +96,12 @@ namespace AeonGames
         for ( auto& assembly : aModelMsg.assembly() )
         {
             ResourceId mesh{};
-            ResourceId pipeline{default_pipeline};
             ResourceId material{default_material};
 
             if ( assembly.has_mesh() )
             {
                 mesh = {"Mesh"_crc32, GetReferenceMsgId ( assembly.mesh() ) } ;
                 mesh.Store();
-            }
-
-            if ( assembly.has_pipeline() )
-            {
-                pipeline = {"Pipeline"_crc32, GetReferenceMsgId ( assembly.pipeline() ) } ;
             }
 
             if ( assembly.has_material() )
@@ -131,14 +111,7 @@ namespace AeonGames
             }
             const Material* surface_material = material.Cast<Material>();
             const std::string_view shader = surface_material ? surface_material->GetSurfaceShader() : std::string_view {};
-            if ( !shader.empty() || IsStockShadingPipeline ( pipeline.GetPath() ) )
-            {
-                pipeline = LoadSurfacePipeline ( shader.empty() ? "pbr" : shader );
-            }
-            else
-            {
-                pipeline.Store();
-            }
+            const ResourceId pipeline = LoadSurfacePipeline ( shader.empty() ? "pbr" : shader );
             mAssemblies.emplace_back ( mesh, pipeline, material );
         }
         // Animations -----------------------------------------------------------------------------

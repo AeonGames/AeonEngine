@@ -1,5 +1,10 @@
 #version 450
-layout(binding = 0, std140) uniform Matrices{
+#ifdef VULKAN
+layout(set = 0, binding = 0, std140)
+#else
+layout(binding = 0, std140)
+#endif
+uniform Matrices{
 mat4 ProjectionMatrix;
 mat4 ViewMatrix;
 };
@@ -16,7 +21,12 @@ mat4 InstanceModelMatrices[];
 #else
 #define MODEL_MATRIX InstanceModelMatrices[gl_InstanceID]
 #endif
-layout(binding = 1, std140) uniform Material{
+#ifdef VULKAN
+layout(set = 1, binding = 0, std140)
+#else
+layout(binding = 1, std140)
+#endif
+uniform Material{
   vec3 LightPosition;
   vec3 Kd;
   vec3 Ld;

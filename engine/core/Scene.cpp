@@ -1309,17 +1309,6 @@ namespace AeonGames
         mFar = scene_buffer.camera().far_plane();
         mFar = ( mFar == 0.0f ) ? 1600.0f : mFar;
         mLightingEnabled = scene_buffer.lighting_enabled();
-        if ( !scene_buffer.has_lighting_enabled() && scene_buffer.has_lighting_pipeline() )
-        {
-            const uint32_t legacy = GetReferenceMsgId ( scene_buffer.lighting_pipeline() );
-            mLightingEnabled = legacy != 0;
-            if ( legacy != 0 && legacy != "shaders/lighting"_crc32 &&
-                 legacy != "shaders/lighting.txt"_crc32 && legacy != "shaders/lighting.pln"_crc32 )
-            {
-                std::cout << LogLevel::Warning << "Legacy scene lighting pipeline is no longer used; "
-                          << "using built-in clustered lighting instead." << std::endl;
-            }
-        }
         if ( scene_buffer.has_environment_map() )
         {
             mEnvironmentMap = ResourceId{ "Texture"_crc32, GetReferenceMsgId ( scene_buffer.environment_map() ) };

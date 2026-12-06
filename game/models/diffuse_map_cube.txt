@@ -1,7 +1,4 @@
 AEONMDL
-default_pipeline {
-    path: "shaders/diffuse"
-}
 default_material {
     path: "materials/orange.txt"
 }

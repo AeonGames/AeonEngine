@@ -407,12 +407,12 @@ namespace AeonGames
         mDebugGridPipeline = std::make_unique<Pipeline>();
         mDebugGridMesh = std::make_unique<Mesh>();
         mDebugGridMaterial = std::make_unique<Material>();
-        mDebugPipeline->LoadFromFile ( "shaders/solid_color" );
+        mDebugPipeline->LoadBuiltin ( BuiltinProgram::SOLID_COLOR );
         mDebugWireMesh->LoadFromFile ( "meshes/aabb_wire.msh" );
         mDebugAABBMaterial->LoadFromFile ( "materials/solidcolor" );
         mDebugOctreeMaterial->LoadFromFile ( "materials/solidcolor" );
         mDebugFrustumMaterial->LoadFromFile ( "materials/solidcolor" );
-        mDebugGridPipeline->LoadFromFile ( "shaders/debug_grid" );
+        mDebugGridPipeline->LoadBuiltin ( BuiltinProgram::DEBUG_GRID );
         mDebugGridMesh->LoadFromFile ( "meshes/fullscreen_triangle.msh" );
         mDebugGridMaterial->LoadFromFile ( "materials/debug_grid" );
         mDebugAssetsLoaded = true;

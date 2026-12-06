@@ -12,7 +12,7 @@ AeonTool is a multi-purpose command-line tool that operates using subcommands. E
 aeontool <tool> [options]
 ```
 
-Where `<tool>` is one of: `convert`, `pack`, `base64`, `pipeline`, `index`,
+Where `<tool>` is one of: `convert`, `pack`, `base64`, `index`,
 `sidekick`, or `sidekickdb`.
 
 ## Available Tools
@@ -23,7 +23,6 @@ Converts between binary and text formats of AeonEngine resource files.
 
 **Supported File Types:**
 
-- **Pipeline files** (`.pln` / `.txt`) - Graphics pipeline definitions containing shader code
 - **Material files** (`.mtl` / `.txt`) - Material property definitions
 - **Mesh files** (`.msh` / `.txt`) - 3D mesh geometry data
 - **Skeleton files** (`.skl` / `.txt`) - Skeletal animation data
@@ -53,14 +52,10 @@ aeontool convert [options]
   - Vertex buffers are formatted in a human-readable format
   - Index buffers are formatted for easy editing
   - Parses text representations of buffers back to binary data
-- Pipeline files: Shader code is formatted for readability
 
 **Examples:**
 
 ```bash
-# Convert binary pipeline to text
-aeontool convert -i shader.pln -o shader.txt
-
 # Convert text mesh to binary
 aeontool convert mesh.txt -o mesh.msh
 ```
@@ -162,83 +157,7 @@ aeontool base64 decode -i image.b64 -o image.png
 
 ---
 
-### 4. Pipeline
-
-Packs shader sources into pipeline resources and extracts sources from existing
-pipeline files. A pipeline may contain graphics stages and multiple ordered
-compute stages.
-
-**Usage:**
-
-```text
-aeontool pipeline [options]
-```
-
-**Options:**
-
-- `-i <input>` or `--in <input>` - Specify input file path (shader base name without extension)
-- `-o <output>` or `--out <output>` - Specify output file path (`.pln` or `.txt`)
-- `--vert`, `--frag`, `--comp`, `--tesc`, `--tese`, `--geom` - Set an explicit source for one stage; repeat `--comp` for ordered compute stages
-- `--variant <stage> <renderer-set> <file>` - Override a stage for a comma-separated set such as `Vulkan,Metal`
-- `--disable <stage> <renderer-set>` - Disable a stage for the selected renderers
-- `--topology <class>` - Set `TRIANGLE`, `LINE`, `POINT`, or `PATCH`
-- `-h` or `--help` - Show the complete built-in command help
-- If no flags are provided, the first argument is treated as the input file
-
-**Supported Shader Types:**
-
-- `.vert` - Vertex shaders
-- `.frag` - Fragment shaders
-- `.comp` - Compute shaders
-- `.tesc` - Tessellation control shaders
-- `.tese` - Tessellation evaluation shaders
-- `.geom` - Geometry shaders
-
-**Functionality:**
-
-- Automatically searches for shader files with supported extensions
-- Bundles multiple shader stages into a single pipeline resource
-- Stores renderer-scoped variants while retaining a default source for other renderers
-- Extracts embedded sources when the input ends in `.pln` or `.txt`
-- Outputs to binary (`.pln`) or text (`.txt`) format
-- Input file should be specified without extension (tool will find all matching shader files)
-
-**How it Works:**
-
-1. Provide a base name without extension (e.g., `my_shader`)
-2. Tool searches for all matching shader files:
-   - `my_shader.vert`
-   - `my_shader.frag`
-   - `my_shader.comp`
-   - etc.
-3. Found shaders are compiled into a single pipeline resource
-4. Output format determined by output file extension
-
-**Examples:**
-
-```bash
-# Create binary pipeline from shader files
-# Looks for: phong.vert, phong.frag, etc.
-aeontool pipeline -i phong -o phong.pln
-
-# Create text pipeline for easy editing
-aeontool pipeline -i pbr -o pbr.txt
-
-# Share a multiview vertex shader between Vulkan and Metal and disable geometry there
-aeontool pipeline --vert point_shadow_depth.vert \
-  --geom point_shadow_depth.geom \
-  --frag point_shadow_depth.frag \
-  --variant vert Vulkan,Metal point_shadow_depth_mv.vert \
-  --disable geom Vulkan,Metal \
-  -o point_shadow_depth.txt
-
-# Extract a packed pipeline's shader sources
-aeontool pipeline -i point_shadow_depth.pln -o extracted/point_shadow_depth
-```
-
----
-
-### 5. Index
+### 4. Index
 
 Builds a deterministic CRC32-to-path index for a cooked game directory. Paths
 are relative to the root, normalized to forward slashes, and sorted by CRC in
@@ -263,7 +182,7 @@ aeontool index --root game --binary
 
 ---
 
-### 6. SIDEKICK Character Recipe
+### 5. SIDEKICK Character Recipe
 
 Converts a Synty SIDEKICK `.sk` character recipe plus `Synty_Sidekick.db` into
 an AeonEngine model, material, and baked 32x32 palette textures. Geometry is
@@ -280,13 +199,13 @@ aeontool sidekick -i character.sk -d Synty_Sidekick.db [options]
 ```
 
 Important options include `--out <dir>`, `--prefix <resource-path>`,
-`--textures <dir>`, `--name <name>`, `--pipeline <path>`, `--skeleton <path>`,
+`--textures <dir>`, `--name <name>`, `--skeleton <path>`,
 `--mesh-extension <ext>`, repeatable `--animation <name>=<file>`, and `--binary`.
 Run `aeontool sidekick --help` for defaults and the complete reference.
 
 ---
 
-### 7. SIDEKICK Character Database
+### 6. SIDEKICK Character Database
 
 Transcodes `Synty_Sidekick.db` into the engine-owned character-library schema.
 When `--meshes` is supplied, parts without a cooked mesh are removed along with
@@ -298,7 +217,7 @@ aeontool sidekickdb -i Synty_Sidekick.db -o character-library.db [options]
 ```
 
 Options configure the cooked mesh directory/resource prefix, mesh extension,
-skeleton, pipeline, material, and repeatable shared animations. Run
+skeleton, material, and repeatable shared animations. Run
 `aeontool sidekickdb --help` for the complete option list and defaults.
 
 For interactive assembly or direct Unity-package loading without Blender or
@@ -315,7 +234,6 @@ available for offline asset builds.
 AeonEngine files use magic numbers for format identification. Each is seven
 characters followed by `\0` in binary files and by a newline in text files:
 
-- `AEONPLN` - Pipeline files
 - `AEONMTL` - Material files
 - `AEONMSH` - Mesh files
 - `AEONSKL` - Skeleton files

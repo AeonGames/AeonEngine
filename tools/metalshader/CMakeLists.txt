@@ -15,7 +15,6 @@
 add_executable(metal-shader-tool Main.cpp MetalShaderTool.cpp MetalShaderTool.h)
 target_include_directories(metal-shader-tool PRIVATE
                            ${CMAKE_SOURCE_DIR}/include
-                           ${CMAKE_SOURCE_DIR}/tools/aeontool
                            ${CMAKE_BINARY_DIR}/proto
                            ${Protobuf_INCLUDE_DIR})
 target_link_libraries(metal-shader-tool PRIVATE ProtoBufClasses ${Protobuf_LIBRARIES})

@@ -1,0 +1,14 @@
+AEONMTL
+surface_shader: "simple_phong"
+property {
+  name: "LightPosition"
+  vector3 { z: 5 }
+}
+property {
+  name: "Kd"
+  vector3 { x: 1 y: 1 z: 1 }
+}
+property {
+  name: "Ld"
+  vector3 { x: 1 y: 1 z: 1 }
+}

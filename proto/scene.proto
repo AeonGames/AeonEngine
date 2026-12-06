@@ -45,7 +45,8 @@ message CameraMsg {
 message SceneMsg{
     string              name              = 1;
     CameraMsg           camera            = 2;
-    optional ReferenceMsg lighting_pipeline = 3; // Read-only compatibility with older scenes.
+    reserved 3;
+    reserved "lighting_pipeline";
     repeated NodeMsg    node              = 4;
     optional Vector4Msg ambient           = 5;
     optional ReferenceMsg environment_map = 6;

@@ -230,12 +230,6 @@ class MDL_OT_exporter(bpy.types.Operator):
                 print("Exporting", object.name, "of type", object.type)
                 mesh_ext = ".txt" if self.as_text else ".msh"
                 mat_ext = ".txt" if self.as_text else ".mtl"
-                # Skinning is applied in a compute pre-pass, so meshes are drawn
-                # with the static-mesh clustered Phong pipeline regardless of rig state.
-                # Referenced without an extension so the engine picks the text or
-                # binary form, whichever the game tree holds.
-                pipeline_path = "shaders/clustered_phong"
-
                 materials = object.data.materials
                 # Determine which material slots actually have geometry.
                 used_indices = sorted({polygon.material_index
@@ -252,7 +246,6 @@ class MDL_OT_exporter(bpy.types.Operator):
                                      if split else object.name)
                         assembly = model_buffer.assembly.add()
                         assembly.mesh.path = resource_prefix + "meshes/" + mesh_name + mesh_ext
-                        assembly.pipeline.path = pipeline_path
                         mesh_file = self.directory + "meshes" + os.sep + mesh_name + mesh_ext
                         if self.force or not os.path.exists(mesh_file):
                             bpy.ops.export_mesh.msh(
@@ -283,7 +276,6 @@ class MDL_OT_exporter(bpy.types.Operator):
                     # No usable material slots: export the whole mesh as one assembly.
                     assembly = model_buffer.assembly.add()
                     assembly.mesh.path = resource_prefix + "meshes/" + object.name + mesh_ext
-                    assembly.pipeline.path = pipeline_path
                     mesh_file = self.directory + "meshes" + os.sep + object.name + mesh_ext
                     if self.force or not os.path.exists(mesh_file):
                         bpy.ops.export_mesh.msh(

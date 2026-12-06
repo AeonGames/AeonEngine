@@ -26,32 +26,15 @@ limitations under the License.
 namespace AeonGames
 {
     class ReferenceMsg;
-    class PipelineMsg;
     class Vector3Msg;
     class QuaternionMsg;
     class TransformMsg;
     class PropertyMsg;
-    class PipelineMsg;
     /** @brief Retrieve the identifier from a ReferenceMsg.
      *  @param reference_buffer The ReferenceMsg to extract the id from.
      *  @return The 32-bit identifier stored in the reference message.
      */
     DLL uint32_t GetReferenceMsgId ( const ReferenceMsg& reference_buffer );
-    /** @brief Get the packed attribute flags from a pipeline message.
-     *  @param aPipelineMsg The pipeline message to query.
-     *  @return Bitmask of vertex attributes used by the pipeline.
-     */
-    DLL uint32_t GetAttributes ( const PipelineMsg& aPipelineMsg );
-    /** @brief Generate GLSL attribute declarations from a pipeline message.
-     *  @param aPipelineMsg The pipeline message to query.
-     *  @return A string containing GLSL attribute declarations.
-     */
-    DLL std::string GetAttributesGLSL ( const PipelineMsg& aPipelineMsg );
-    /** @brief Generate GLSL property/uniform declarations from a pipeline message.
-     *  @param aPipelineMsg The pipeline message to query.
-     *  @return A string containing GLSL uniform declarations.
-     */
-    DLL std::string GetPropertiesGLSL ( const PipelineMsg& aPipelineMsg );
     /** @brief Convert a Vector3Msg protobuf message to a Vector3.
      *  @param aVector3 The protobuf message to convert.
      *  @return The corresponding Vector3 value.
@@ -72,11 +55,6 @@ namespace AeonGames
      *  @return The corresponding Property value.
      */
     Property GetProperty ( const PropertyMsg& aPropertyMsg );
-    /** @brief Calculate the uniform buffer size required by a pipeline.
-     *  @param aPipelineMsg The pipeline message to query.
-     *  @return Size in bytes of the uniform buffer.
-     */
-    size_t GetUniformBufferSize ( const PipelineMsg& aPipelineMsg );
     /** @brief Convert a UniformVariableMsg to a Material uniform key-value pair.
      *  @param aUniformVariable The uniform variable message to convert.
      *  @return A key-value pair suitable for Material uniform data.

@@ -17,6 +17,7 @@ limitations under the License.
 #define AEONGAMES_PIPELINE_H
 
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,7 +32,6 @@ limitations under the License.
 
 namespace AeonGames
 {
-    class PipelineMsg;
     /** Primitive topology types for rendering.
      * @todo This enum should be moved to a place where it makes more sence, like mesh metadata.
      */
@@ -248,36 +248,43 @@ namespace AeonGames
     /** @brief Shader and fixed-function configurations owned by the engine's passes. */
     enum class BuiltinProgram
     {
-        LIGHTING, SKINNING, DEPTH_PREPASS, SHADOW, POINT_SHADOW, HIZ, VISIBILITY_CULL, SKYBOX, TONEMAP
+        LIGHTING, SKINNING, DEPTH_PREPASS, SHADOW, POINT_SHADOW, HIZ, VISIBILITY_CULL, SKYBOX, TONEMAP,
+        SOLID_COLOR, DEBUG_GRID, EDITOR_GRID, BINDLESS_UNLIT, SIMPLE_PHONG, PLAIN_RED,
+        NOOP_COMPUTE, CLUSTER_BUILD, LIGHT_CULL
     };
 
-    /** Rendering pipeline resource.
+    /** In-memory rendering pipeline description.
      *
      * Manages shader code and topology classification for a rendering pipeline.
      */
-    class Pipeline : public Resource
+    class Pipeline
     {
     public:
-        static const uint32_t TOPOLOGY_CLASS_POINT{1};    /**< Point topology class bitmask. */
-        static const uint32_t TOPOLOGY_CLASS_LINE{2};     /**< Line topology class bitmask. */
-        static const uint32_t TOPOLOGY_CLASS_TRIANGLE{4}; /**< Triangle topology class bitmask. */
-        static const uint32_t TOPOLOGY_CLASS_PATCH{8};    /**< Patch topology class bitmask. */
+        static constexpr uint32_t TOPOLOGY_CLASS_POINT{1};    /**< Point topology class bitmask. */
+        static constexpr uint32_t TOPOLOGY_CLASS_LINE{2};     /**< Line topology class bitmask. */
+        static constexpr uint32_t TOPOLOGY_CLASS_TRIANGLE{4}; /**< Triangle topology class bitmask. */
+        static constexpr uint32_t TOPOLOGY_CLASS_PATCH{8};    /**< Patch topology class bitmask. */
 
         /** Default constructor. */
         DLL Pipeline();
         /** Virtual destructor. */
-        DLL virtual ~Pipeline();
+        DLL ~Pipeline();
         /** @brief Load the individual cooked stages and state for an engine pass. */
         DLL void LoadBuiltin ( BuiltinProgram aProgram );
         /** @brief Load the individual cooked stages for an opaque material surface. */
         DLL void LoadSurface ( std::string_view aName );
-        /** Load pipeline data from a memory buffer.
-         * @param aBuffer Pointer to the buffer containing pipeline data.
-         * @param aBufferSize Size of the buffer in bytes.
-         */
-        DLL void LoadFromMemory ( const void* aBuffer, size_t aBufferSize ) final;
         /** Release all pipeline resources. */
-        DLL void Unload() final;
+        DLL void Unload();
+        /** @brief Runtime identity used by backend caches. */
+        size_t GetConsecutiveId() const
+        {
+            return mConsecutiveId;
+        }
+        /** @brief Whether the shader needs a material uniform bound for each draw. */
+        bool UsesMaterialUniform() const
+        {
+            return mUsesMaterialUniform;
+        }
         /** Get the topology class bitmask for this pipeline.
          * @return Bitmask indicating the topology class.
          */
@@ -334,11 +341,14 @@ namespace AeonGames
         DLL const ShaderInterface* GetShaderInterface ( ShaderType aType,
                 std::string_view aRenderer = {}, uint32_t aComputeStageIndex = 0 ) const;
 
-        /** Load pipeline configuration from a protobuf message.
-         * @param aPipelineMsg The protobuf message to load from.
-         */
-        DLL void LoadFromPBMsg ( const PipelineMsg& aPipelineMsg );
+        /** @brief Set blend state before the pipeline is handed to a renderer. */
+        DLL void SetBlendState ( const PipelineBlendState& aState );
+        /** @brief Set depth/stencil state before the pipeline is handed to a renderer. */
+        DLL void SetDepthStencilState ( const PipelineDepthStencilState& aState );
     private:
+        void LoadGraphicsStages ( const std::string& aVertex, const std::string& aFragment,
+                                  const std::string& aMultiviewVertex = {}, const std::string& aGeometry = {} );
+        void LoadComputeStages ( std::initializer_list<const char*> aSources );
 #if 0
         Topology mTopology {};
         std::string mVertexShaderCode{};
@@ -348,9 +358,9 @@ namespace AeonGames
 #endif
         /** Per-stage renderer variants: selector (comma-separated renderer set,
          *  empty = default) -> shader source (empty = disabled). Compute stages
-         *  map a selector to an ordered list of sources. Populated from the
-         *  pipeline message; resolved against the active renderer by the
-         *  Get*ShaderCode accessors. */
+         * map a selector to an ordered list of sources. */
+        size_t mConsecutiveId{GetNextConsecutiveId() };
+        bool mUsesMaterialUniform{false};
         std::array<std::unordered_map<std::string, std::string>, ShaderType::COUNT> mShaderVariants {};
         std::unordered_map<std::string, std::vector<std::string>> mComputeVariants {};
         std::unordered_map<std::string, std::vector<ShaderInterface>> mShaderInterfaces {};

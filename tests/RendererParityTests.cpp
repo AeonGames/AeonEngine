@@ -38,7 +38,6 @@ limitations under the License.
 #include "aeongames/Texture.hpp"
 #include "aeongames/Transform.hpp"
 #include "mesh.pb.h"
-#include "pipeline.pb.h"
 #include "RenderTestWindow.h"
 
 #ifdef AEON_TEST_HAVE_METAL
@@ -297,7 +296,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/bindless_unlit.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::BINDLESS_UNLIT );
         renderer->LoadPipeline ( pipeline );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
@@ -351,7 +350,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/bindless_unlit.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::BINDLESS_UNLIT );
         renderer->LoadPipeline ( pipeline );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
@@ -470,7 +469,7 @@ namespace AeonGames
         renderer->ResizeViewport ( window, 0, 0, 64, 64 );
 
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/bindless_unlit.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::BINDLESS_UNLIT );
         renderer->LoadPipeline ( pipeline );
         ASSERT_EQ ( pipeline.GetRasterState().cull_mode, PipelineCullMode::BACK );
         ASSERT_EQ ( pipeline.GetRasterState().front_face, PipelineFrontFace::COUNTER_CLOCKWISE );
@@ -536,7 +535,7 @@ namespace AeonGames
         lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
-        shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
+        shading.LoadSurface ( "pbr" );
         renderer->LoadPipeline ( shading );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
@@ -590,7 +589,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/bindless_unlit.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::BINDLESS_UNLIT );
         renderer->LoadPipeline ( pipeline );
         const Matrix4x4 identity{};
 
@@ -671,7 +670,7 @@ namespace AeonGames
         lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
-        shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
+        shading.LoadSurface ( "pbr" );
         renderer->LoadPipeline ( shading );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
@@ -837,7 +836,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline shading;
-        shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
+        shading.LoadSurface ( "pbr" );
         renderer->LoadPipeline ( shading );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
@@ -883,16 +882,12 @@ namespace AeonGames
         Mesh mesh;
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
-        const size_t source_size = GetResourceSize ( "shaders/clustered_phong.txt" );
-        ASSERT_GT ( source_size, 8u );
-        std::vector<uint8_t> source ( source_size );
-        LoadResource ( "shaders/clustered_phong.txt", source.data(), source.size() );
-        PipelineMsg message;
-        LoadProtoBufObject ( message, source.data(), source.size(), "AEONPLN"_mgk );
-        message.mutable_depth_stencil()->set_depth_test ( PipelineMsg_Toggle_DISABLED );
-        message.mutable_depth_stencil()->set_depth_write ( PipelineMsg_Toggle_DISABLED );
         Pipeline shading;
-        shading.LoadFromPBMsg ( message );
+        shading.LoadSurface ( "pbr" );
+        auto depth_state = shading.GetDepthStencilState();
+        depth_state.depth_test = PipelineToggle::DISABLED;
+        depth_state.depth_write = PipelineToggle::DISABLED;
+        shading.SetDepthStencilState ( depth_state );
         renderer->LoadPipeline ( shading );
         Material material;
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );

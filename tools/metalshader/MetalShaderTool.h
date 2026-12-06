@@ -21,7 +21,7 @@ limitations under the License.
 
 namespace AeonGames
 {
-    /** @brief Compile Metal MSL and reflection for raw stages or legacy text pipelines. */
+    /** @brief Compile a raw shader stage to Metal MSL and reflection. */
     class MetalShaderTool
     {
     public:

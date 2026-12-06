@@ -171,8 +171,8 @@ shared shader ABI, and reflect + bind it in **all three** backends.
 ## 5. Shaders and per-renderer variants
 
 The `shader-pipelines` target cooks sources from [../../assets/shadercode](../../assets/shadercode)
-into individual stages under `game/shaders/builtin/` and `game/shaders/surfaces/`. It still generates
-legacy `.txt` and `.pln` files for unmigrated consumers. None of these outputs are hand-edited. See
+into individual stages under `game/shaders/builtin/` and `game/shaders/surfaces/`.
+None of these outputs are hand-edited. See
 [.github/instructions/shaders.instructions.md](../../.github/instructions/shaders.instructions.md).
 
 A backend resolves source per stage with its own name:
@@ -190,10 +190,10 @@ reflection. For point shadows, Vulkan and Metal use the multiview vertex source 
 stage, while OpenGL uses the regular vertex and geometry stages. The lighting program orders
 cluster build (`lighting.0.comp`) before light culling (`lighting.1.comp`).
 
-Scenes opt into those lighting passes with `lighting_enabled: true`. Without the setting, a
-scene stays unlit unless it carries a legacy `lighting_pipeline` reference; that reference is
-migrated to the built-in lighting setting, not loaded as a pipeline. An explicit setting takes
-precedence over an old reference.
+Scenes opt into those lighting passes with `lighting_enabled: true`; the default is disabled.
+Re-export old assets or replace `lighting_pipeline` with `lighting_enabled: true` in old text
+scenes that used lighting. Remove `pipeline` and `default_pipeline` from old text models and
+choose the shader on their material instead. Recook binary scenes to set the explicit flag.
 
 ### Stock PBR surface contract
 
@@ -224,11 +224,10 @@ The shader name starts with a lowercase letter and otherwise accepts lowercase l
 To see the example in the shipped scene, point the `Sign` model at
 [`models/striped_paint_sign.txt`](../../game/models/striped_paint_sign.txt).
 
-Models with a selected material hook, no pipeline reference, or the old `shaders/clustered_phong`
-reference use the generated stages under `game/shaders/surfaces/`. Metal cooks separate MSL and
-reflection files for those stages. Model loading builds and caches the in-memory pipeline from
-the stages, not a serialized `Pipeline` asset. An explicit material hook takes precedence during
-migration; non-stock legacy pipelines are still used when the material leaves the hook unset.
+Model loading builds and caches an in-memory pipeline from the selected material shader.
+Leaving the shader unset selects stock PBR. The `unlit` and `simple_phong` selections use
+engine-owned stages, including the Phong sample's original shading model. Metal cooks separate
+MSL and reflection files for each stage.
 Custom surface hooks use opaque blend state; the built-in `pbr` surface keeps the stock pipeline's
 state for compatibility.
 
@@ -296,7 +295,7 @@ synchronization deliberately follow Metal rather than imitating Vulkan:
 
 The Metal shader path is enabled by `BUILD_METAL_RENDERER`: `aeontool` first packs the shared GLSL,
 then `metal-shader-tool` invokes glslang/SPIRV-Cross and Apple's Metal compiler to append MSL plus
-validated interface metadata to each generated pipeline.
+validated interface metadata alongside each generated shader stage.
 
 ## 8. Adding a backend
 

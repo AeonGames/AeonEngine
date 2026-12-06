@@ -2196,6 +2196,10 @@ namespace AeonGames
 
         if ( aRenderPass == RenderPass::Shading )
         {
+            const auto can_gpu_batch = [&poolable] ( const RenderItem & aItem )
+            {
+                return !aItem.mPipeline->UsesMaterialUniform() && poolable ( aItem );
+            };
             // GPU-driven shading: frustum-cull each pooled pipeline group on the
             // GPU (outside any render pass), then begin the shading pass and draw
             // the compacted commands with vkCmdDrawIndexedIndirectCount. Skinned /
@@ -2203,7 +2207,7 @@ namespace AeonGames
             size_t i = 0;
             while ( i < count )
             {
-                if ( !poolable ( queue[i] ) )
+                if ( !can_gpu_batch ( queue[i] ) )
                 {
                     ++i;
                     continue;
@@ -2216,7 +2220,7 @@ namespace AeonGames
                 // indexes their own.
                 const size_t head_stride = head.mMesh->GetStride();
                 size_t j = i + 1;
-                while ( j < count && queue[j].mPipeline == head.mPipeline && poolable ( queue[j] ) &&
+                while ( j < count && queue[j].mPipeline == head.mPipeline && can_gpu_batch ( queue[j] ) &&
                         queue[j].mMesh->GetStride() == head_stride )
                 {
                     ++j;
@@ -2253,7 +2257,7 @@ namespace AeonGames
             for ( size_t k = 0; k < count; ++k )
             {
                 const RenderItem& item = queue[k];
-                if ( poolable ( item ) )
+                if ( can_gpu_batch ( item ) )
                 {
                     continue;
                 }

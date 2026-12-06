@@ -63,7 +63,7 @@ namespace AeonGames
         constexpr uint32_t element_count = 256;
 
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/noop_compute.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::NOOP_COMPUTE );
         renderer->LoadPipeline ( pipeline );
 
         renderer->BeginFrame ( hwnd );
@@ -125,7 +125,7 @@ namespace AeonGames
         const uint32_t group_count = ( CLUSTER_COUNT + local_size - 1 ) / local_size;
 
         Pipeline pipeline;
-        pipeline.LoadFromId ( "shaders/cluster_build.txt"_crc32 );
+        pipeline.LoadBuiltin ( BuiltinProgram::CLUSTER_BUILD );
         renderer->LoadPipeline ( pipeline );
 
         renderer->BeginFrame ( hwnd );
@@ -231,10 +231,10 @@ namespace AeonGames
         const uint32_t group_count = ( CLUSTER_COUNT + local_size - 1 ) / local_size;
 
         Pipeline cluster_build;
-        cluster_build.LoadFromId ( "shaders/cluster_build.txt"_crc32 );
+        cluster_build.LoadBuiltin ( BuiltinProgram::CLUSTER_BUILD );
         renderer->LoadPipeline ( cluster_build );
         Pipeline light_cull;
-        light_cull.LoadFromId ( "shaders/light_cull.txt"_crc32 );
+        light_cull.LoadBuiltin ( BuiltinProgram::LIGHT_CULL );
         renderer->LoadPipeline ( light_cull );
 
         renderer->BeginFrame ( hwnd );
@@ -508,7 +508,7 @@ namespace AeonGames
         // Required graphics-pipeline argument to Render(); ignored while the
         // depth pre-pass substitutes the cluster_mark pipeline.
         Pipeline shading;
-        shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
+        shading.LoadSurface ( "pbr" );
         renderer->LoadPipeline ( shading );
 
         // Place the mesh in front of the camera (camera at origin looking +Y).
@@ -850,7 +850,7 @@ namespace AeonGames
         lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
-        shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
+        shading.LoadSurface ( "pbr" );
         renderer->LoadPipeline ( shading );
         Mesh mesh;
         mesh.LoadFromId ( "polesign/meshes/PoleSign.txt"_crc32 );

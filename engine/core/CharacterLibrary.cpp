@@ -59,14 +59,13 @@ namespace AeonGames
     CharacterLibrary::CharacterLibrary ( Database& aDatabase ) : mDatabase{aDatabase}
     {
         std::unique_ptr<Database::Statement> library =
-            mDatabase.Prepare ( "SELECT skeleton, pipeline, material FROM character_library WHERE id = 1" );
+            mDatabase.Prepare ( "SELECT skeleton, material FROM character_library WHERE id = 1" );
         if ( !library->Step() )
         {
             throw std::runtime_error ( "The database holds no character library." );
         }
         mSkeleton = library->GetText ( 0 );
-        mPipeline = library->GetText ( 1 );
-        mMaterial = library->GetText ( 2 );
+        mMaterial = library->GetText ( 1 );
 
         std::unique_ptr<Database::Statement> animations =
             mDatabase.Prepare ( "SELECT name, path FROM character_animation ORDER BY name" );
@@ -183,7 +182,6 @@ namespace AeonGames
         }
 
         ModelMsg model_msg{};
-        model_msg.mutable_default_pipeline()->set_path ( mPipeline );
         model_msg.mutable_skeleton()->set_path ( mSkeleton );
         // The material and the palette only exist in the cache, so they are
         // referenced by id; a path would send the loader looking on disk.

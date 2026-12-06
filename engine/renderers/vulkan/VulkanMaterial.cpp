@@ -28,7 +28,6 @@ limitations under the License.
 #pragma warning( disable : PROTOBUF_WARNINGS )
 #endif
 #include "material.pb.h"
-#include "pipeline.pb.h"
 #ifdef _MSC_VER
 #pragma warning( pop )
 #endif

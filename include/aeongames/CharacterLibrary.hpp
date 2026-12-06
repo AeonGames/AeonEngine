@@ -37,7 +37,7 @@ namespace AeonGames
      *
      *  Every part in a library is rigged to the same skeleton, which is what
      *  makes them interchangeable, so the library carries the skeleton, the
-     *  pipeline and the material template it was cooked against rather than
+     *  material template it was cooked against rather than
      *  being told about them separately.
      */
     class CharacterLibrary
@@ -90,7 +90,6 @@ namespace AeonGames
     private:
         Database& mDatabase;
         std::string mSkeleton{};
-        std::string mPipeline{};
         std::string mMaterial{};
         std::vector<std::pair<std::string, std::string>> mAnimations{};
     };

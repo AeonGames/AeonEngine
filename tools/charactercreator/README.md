@@ -96,7 +96,7 @@ animations/*.anm       (compatible native clips, when present)
 
 Add that directory to the engine resource paths alongside the engine's shared
 assets, then load `character.mdl`. The model keeps its shared engine shader
-pipeline reference. Existing nonempty export directories are refused.
+material shader selection. Existing nonempty export directories are refused.
 
 ## Plugin Contract
 

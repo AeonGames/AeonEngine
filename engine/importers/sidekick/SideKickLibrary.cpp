@@ -513,15 +513,14 @@ namespace AeonGames
         if ( native )
         {
             Unload();
-            Statement library{database.get(), "SELECT skeleton, pipeline, material FROM character_library WHERE id=1"};
+            Statement library{database.get(), "SELECT skeleton, material FROM character_library WHERE id=1"};
             if ( !library.Step() )
             {
                 throw std::runtime_error ( "Database holds no character library." );
             }
             mNativeSkeleton = library.Text ( 0 );
             mSkeleton = {"Skeleton", mNativeSkeleton};
-            mPipeline = library.Text ( 1 );
-            default_material = library.Text ( 2 );
+            default_material = library.Text ( 1 );
             mNativeLibrary = true;
             Statement parts{database.get(), "SELECT p.name, t.code, p.mesh FROM character_part p JOIN character_part_type t ON t.id=p.part_type_id ORDER BY p.name"};
             while ( parts.Step() )
@@ -574,7 +573,7 @@ namespace AeonGames
                 throw std::runtime_error ( "Invalid colour slot in character database." );
             }
             mColors.emplace ( slots.Int ( 0 ), Color{slots.Int ( 0 ), slots.Text ( 1 ),
-                    static_cast<uint32_t> ( slots.Int ( 2 ) ), static_cast<uint32_t> ( slots.Int ( 3 ) ), 0xb0b0b0} );
+                              static_cast<uint32_t> ( slots.Int ( 2 ) ), static_cast<uint32_t> ( slots.Int ( 3 ) ), 0xb0b0b0} );
         }
         std::map<int64_t, size_t> palette_indices;
         std::map<std::pair<int64_t, std::string>, size_t> palette_groups;
@@ -721,8 +720,8 @@ namespace AeonGames
         Assimp::Importer importer;
         importer.SetPropertyBool ( AI_CONFIG_IMPORT_FBX_PRESERVE_PIVOTS, false );
         const aiScene* scene = importer.ReadFileFromMemory ( asset->second.mBytes.data(), asset->second.mBytes.size(),
-            aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
-            aiProcess_ValidateDataStructure, "fbx" );
+                               aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
+                               aiProcess_ValidateDataStructure, "fbx" );
         if ( !scene || !scene->mRootNode || scene->mNumMeshes == 0 )
         {
             throw std::runtime_error ( "Unable to import " + aPart.mName + ": " + importer.GetErrorString() );
@@ -977,7 +976,6 @@ namespace AeonGames
         const ResourceId material_id{"Material", identity.str() + "/material"};
         StoreResource ( material_id.GetPath(), UniqueAnyPtr{std::move ( material ) } );
         model_message.mutable_skeleton()->set_id ( mSkeleton.GetPath() );
-        model_message.mutable_default_pipeline()->set_path ( mPipeline );
         model_message.mutable_default_material()->set_id ( material_id.GetPath() );
         mSkeleton.Store();
         for ( const auto& animation : mAnimations )
@@ -1000,7 +998,6 @@ namespace AeonGames
             throw std::runtime_error ( "Native export requires an empty destination directory." );
         }
         ModelMsg model;
-        model.mutable_default_pipeline()->set_path ( mPipeline );
         model.mutable_skeleton()->set_path ( "skeletons/character.skl" );
         model.mutable_default_material()->set_path ( "materials/character.mtl" );
         for ( const auto& name : aCharacter.mParts )
@@ -1115,7 +1112,6 @@ namespace AeonGames
         mSkeletonMessage.Clear();
         mSkeleton = {};
         mNativeSkeleton.clear();
-        mPipeline = "shaders/clustered_phong";
         mPackages.clear();
         mDatabase.clear();
         mNativeLibrary = false;

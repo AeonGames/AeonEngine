@@ -117,7 +117,7 @@ namespace AeonGames
             // relying on the runtime being told out of band.
             "CREATE TABLE character_library ("
             " id INTEGER PRIMARY KEY CHECK ( id = 1 ),"
-            " skeleton TEXT NOT NULL, pipeline TEXT NOT NULL, material TEXT NOT NULL );"
+            " skeleton TEXT NOT NULL, material TEXT NOT NULL );"
             "CREATE TABLE character_animation ("
             " name TEXT PRIMARY KEY, path TEXT NOT NULL );";
 
@@ -202,10 +202,10 @@ namespace AeonGames
             void Run() const
             {
                 while ( Step() ) {}
-            sqlite3_reset ( mHandle );
-            sqlite3_clear_bindings ( mHandle );
-        }
-        void Bind ( int aIndex, int64_t aValue ) const
+                sqlite3_reset ( mHandle );
+                sqlite3_clear_bindings ( mHandle );
+            }
+            void Bind ( int aIndex, int64_t aValue ) const
             {
                 sqlite3_bind_int64 ( mHandle, aIndex, aValue );
             }
@@ -290,10 +290,6 @@ namespace AeonGames
             {
                 mSkeleton = value ( i, "--skeleton" );
             }
-            else if ( option == "--pipeline" )
-            {
-                mPipeline = value ( i, "--pipeline" );
-            }
             else if ( option == "--material" )
             {
                 mMaterial = value ( i, "--material" );
@@ -320,8 +316,6 @@ namespace AeonGames
                           << "      --mesh-extension <e>  Extension of the cooked meshes (default: msh)\n"
                           << "      --skeleton <path>     Skeleton every part is rigged to\n"
                           << "                            (default: sidekick/parts/skeleton.skl)\n"
-                          << "      --pipeline <path>     Pipeline characters are drawn with\n"
-                          << "                            (default: shaders/clustered_phong)\n"
                           << "      --material <path>     Material the composed palette is applied to\n"
                           << "                            (default: sidekick/parts/character.mtl)\n"
                           << "  -a, --animation <n>=<p>   Animation available to every character, repeatable\n"
@@ -615,11 +609,10 @@ namespace AeonGames
         }
 
         {
-            Statement insert{destination, "INSERT INTO character_library ( id, skeleton, pipeline, material )"
-                                          " VALUES ( 1, ?, ?, ? )"};
+            Statement insert{destination, "INSERT INTO character_library ( id, skeleton, material )"
+                                          " VALUES ( 1, ?, ? )"};
             insert.Bind ( 1, mSkeleton );
-            insert.Bind ( 2, mPipeline );
-            insert.Bind ( 3, mMaterial );
+            insert.Bind ( 2, mMaterial );
             insert.Run();
         }
 

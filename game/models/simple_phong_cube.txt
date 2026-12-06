@@ -1,6 +1,6 @@
 AEONMDL
-default_pipeline {
-    path: "shaders/simple_phong"
+default_material {
+    path: "materials/simple_phong.txt"
 }
 assembly {
     mesh {

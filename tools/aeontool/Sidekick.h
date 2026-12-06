@@ -58,7 +58,6 @@ namespace AeonGames
         std::string mOutputPath{"."};
         std::string mResourcePath{};
         std::string mBaseTexturePath{};
-        std::string mPipeline{"shaders/clustered_phong"};
         std::string mMeshExtension{"msh"};
         std::string mSkeletonPath{};
         std::string mName{};

@@ -32,7 +32,6 @@ limitations under the License.
 #include "Convert.h"
 #include "Pack.h"
 #include "Base64.h"
-#include "PipelineTool.h"
 #include "Index.h"
 #include "Sidekick.h"
 #include "SidekickDatabase.h"
@@ -45,7 +44,6 @@ int main ( int argc, char *argv[] )
         { "convert", [] { return std::make_unique<AeonGames::Convert>(); } },
         { "pack", [] { return std::make_unique<AeonGames::Pack>(); } },
         { "base64", [] { return std::make_unique<AeonGames::Base64>(); } },
-        { "pipeline", [] { return std::make_unique<AeonGames::PipelineTool>(); } },
         { "index", [] { return std::make_unique<AeonGames::Index>(); } },
         { "sidekick", [] { return std::make_unique<AeonGames::Sidekick>(); } },
         { "sidekickdb", [] { return std::make_unique<AeonGames::SidekickDatabase>(); } },

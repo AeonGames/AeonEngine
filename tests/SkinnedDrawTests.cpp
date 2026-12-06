@@ -305,7 +305,7 @@ namespace AeonGames
         // plain_red declares a single vec3 position input, so the capture is a
         // clean coverage mask with no material or lighting state to set up.
         Pipeline draw_pipeline;
-        draw_pipeline.LoadFromId ( "shaders/plain_red.txt"_crc32 );
+        draw_pipeline.LoadBuiltin ( BuiltinProgram::PLAIN_RED );
         renderer->LoadPipeline ( draw_pipeline );
 
         Pipeline skinning_pipeline;
