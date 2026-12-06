@@ -198,6 +198,24 @@ geometry shader on OpenGL:
 Compute stages are **ordered**; index 0 is dispatched first (`lighting.0.comp` builds the clusters,
 `lighting.1.comp` culls the lights).
 
+### Stock PBR surface contract
+
+In [clustered_phong.frag](../../assets/shadercode/clustered_phong.frag), `evaluate_surface`
+takes mesh UVs, the interpolated view-space normal and tangent basis, and the raw diffuse sample.
+The pass samples diffuse before checking for the no-normal sentinel so that path can still
+return the texture unchanged. The stock evaluator reads the remaining textures and factors
+through the existing bindless material record.
+
+`Surface` carries linear base colour and emissive RGB (the stock evaluator decodes their
+sRGB texture channels), a normalized view-space normal from the tangent-space normal map,
+linear metallic, roughness and occlusion values, and alpha (diffuse alpha multiplied by the
+base-colour factor's alpha, without sRGB decoding). Stock roughness is clamped to `[0.045, 1]`.
+Alpha here is the shading output, not a coverage test.
+
+The pass keeps the heatmap, back-face and no-normal paths, and owns clustered lighting, shadows,
+and HDR/reflection output writes. Surface evaluation does not change pass state or material
+bindings.
+
 ## 6. Runtime settings
 
 `ConstructRenderer` requires a platform-native window handle and explicit `RendererSettings`. The

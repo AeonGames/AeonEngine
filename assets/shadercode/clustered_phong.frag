@@ -602,6 +602,40 @@ vec3 srgb_to_linear ( vec3 c )
       return pow ( c, vec3 ( 2.2 ) );
 }
 
+struct SurfaceInputs
+{
+      vec2 uv;
+      vec3 normal;
+      vec3 tangent;
+      vec3 bitangent;
+};
+
+struct Surface
+{
+      vec3 base_color;
+      vec3 normal;
+      float metallic;
+      float roughness;
+      float occlusion;
+      vec3 emissive;
+      float alpha;
+};
+
+Surface evaluate_surface ( SurfaceInputs inputs, vec4 diffuse_sample )
+{
+      Surface surface;
+      vec3 N = normalize ( inputs.normal );
+      vec3 tangent_normal = texture ( NormalMap, inputs.uv ).xyz * 2.0 - 1.0;
+      surface.normal = normalize ( mat3 ( inputs.tangent, inputs.bitangent, N ) * tangent_normal );
+      surface.base_color = BaseColorFactor.rgb * srgb_to_linear ( diffuse_sample.rgb );
+      surface.metallic = MetallicFactor * texture ( MetallicMap, inputs.uv ).r;
+      surface.roughness = clamp ( RoughnessFactor * texture ( RoughnessMap, inputs.uv ).r, 0.045, 1.0 );
+      surface.occlusion = texture ( OcclusionMap, inputs.uv ).r;
+      surface.emissive = EmissiveFactor * srgb_to_linear ( texture ( EmissiveMap, inputs.uv ).rgb );
+      surface.alpha = diffuse_sample.a * BaseColorFactor.a;
+      return surface;
+}
+
 // Diffuse irradiance E(n) from the environment's order-2 SH coefficients
 // (Globals.sh, world space, +Z up). Ramamoorthi's cosine-lobe convolution folds
 // the three SH bands by A0 = pi, A1 = 2pi/3, A2 = pi/4. The Lambertian diffuse
@@ -674,31 +708,13 @@ void main()
             FragColor = tex;
             return;
       }
-      vec3 N = normalize ( tnorm );
-      // Tangent-space normal mapping. NormalMap defaults to a flat (0,0,1)
-      // texture for materials with no normal map, and the vertex shader emits a
-      // zero tangent basis for meshes with no tangents; either case collapses
-      // the result back to the interpolated normal N.
-      vec3 tangent_normal = texture ( NormalMap, CoordUV ).xyz * 2.0 - 1.0;
-      N = normalize ( mat3 ( ttangent, tbitangent, N ) * tangent_normal );
+      Surface surface = evaluate_surface ( SurfaceInputs ( CoordUV, tnorm, ttangent, tbitangent ), tex );
+      vec3 N = surface.normal;
       // In eye space the camera sits at the origin, so the view direction is
       // just the negated, normalized eye-space position.
       vec3 V = normalize ( -eyeCoords );
-
-      // Metallic-roughness surface inputs. BaseColorFactor tints the base-colour
-      // texture; the metallic/roughness maps (white fallback = 1.0) scale their
-      // factors. F0 is the normal-incidence reflectance: 0.04 for dielectrics,
-      // the base colour for metals. Roughness is clamped away from 0 so the
-      // specular highlight stays finite.
-      vec3  albedo    = BaseColorFactor.rgb * srgb_to_linear ( tex.rgb );
-      float metallic  = MetallicFactor * texture ( MetallicMap, CoordUV ).r;
-      float roughness = clamp ( RoughnessFactor * texture ( RoughnessMap, CoordUV ).r, 0.045, 1.0 );
-      vec3  F0        = mix ( vec3 ( 0.04 ), albedo, metallic );
-      // Ambient occlusion scales the ambient term; emissive is added after
-      // lighting. The emissive texture is sRGB; its white fallback times a zero
-      // EmissiveFactor means non-emissive materials add nothing.
-      float ao        = texture ( OcclusionMap, CoordUV ).r;
-      vec3  emissive  = EmissiveFactor * srgb_to_linear ( texture ( EmissiveMap, CoordUV ).rgb );
+      // Normal-incidence reflectance: 0.04 for dielectrics, base colour for metals.
+      vec3 F0 = mix ( vec3 ( 0.04 ), surface.base_color, surface.metallic );
 
       vec3 Lo = vec3 ( 0.0 );
 
@@ -735,7 +751,8 @@ void main()
                         light_visibility = point_shadow ( caster, Lights_data[li].position_radius.xyz );
                   }
             }
-            accumulate_light ( Lights_data[li], N, V, albedo, metallic, roughness, F0, light_visibility, Lo );
+            accumulate_light ( Lights_data[li], N, V, surface.base_color, surface.metallic,
+                               surface.roughness, F0, light_visibility, Lo );
       }
 
       // Directional lights bypass clustering (they touch every fragment), so
@@ -746,7 +763,8 @@ void main()
       {
             if ( Lights_data[i].type == 2u )
             {
-                  accumulate_light ( Lights_data[i], N, V, albedo, metallic, roughness, F0, sun_visibility, Lo );
+                  accumulate_light ( Lights_data[i], N, V, surface.base_color, surface.metallic,
+                                     surface.roughness, F0, sun_visibility, Lo );
             }
       }
 
@@ -758,27 +776,27 @@ void main()
       // reflection vector and multiplies by the specular weight written below,
       // so reflections can mix cube-map and SSR without double counting.
       float NdotV_ambient    = max ( dot ( N, V ), 0.0 );
-      vec3  F_ambient        = fresnel_schlick_roughness ( NdotV_ambient, F0, roughness );
-      vec3  kd_ambient       = ( vec3 ( 1.0 ) - F_ambient ) * ( 1.0 - metallic );
-      vec2  ambient_brdf     = env_brdf_approx ( NdotV_ambient, roughness );
+      vec3  F_ambient        = fresnel_schlick_roughness ( NdotV_ambient, F0, surface.roughness );
+      vec3  kd_ambient       = ( vec3 ( 1.0 ) - F_ambient ) * ( 1.0 - surface.metallic );
+      vec2  ambient_brdf     = env_brdf_approx ( NdotV_ambient, surface.roughness );
       // Diffuse IBL from the environment's SH irradiance, evaluated with the
       // world-space normal (albedo / pi * E(n)).
       vec3  world_normal     = normalize ( mat3 ( inverse ( ViewMatrix ) ) * N );
-      vec3  diffuse_ambient  = albedo * sh_irradiance ( world_normal ) / PI;
-      vec3  color = kd_ambient * diffuse_ambient * ao + Lo + emissive;
-      FragColor = vec4 ( color, tex.a * BaseColorFactor.a );
+      vec3  diffuse_ambient  = surface.base_color * sh_irradiance ( world_normal ) / PI;
+      vec3  color = kd_ambient * diffuse_ambient * surface.occlusion + Lo + surface.emissive;
+      FragColor = vec4 ( color, surface.alpha );
       // G-buffer for the deferred specular composite: the view-space normal and
       // roughness select the reflection, and the pre-integrated specular weight
       // scales it. The weight is attenuated by a specular-occlusion term
       // (Lagarde) rather than raw AO: rough, occluded surfaces should barely
       // reflect the environment, which stops matte interiors looking wet under a
       // bright sky while leaving smooth / open surfaces reflective.
-      float spec_occlusion = clamp ( pow ( NdotV_ambient + ao, exp2 ( -16.0 * roughness - 1.0 ) )
-                                     - 1.0 + ao, 0.0, 1.0 );
+      float spec_occlusion = clamp ( pow ( NdotV_ambient + surface.occlusion, exp2 ( -16.0 * surface.roughness - 1.0 ) )
+                                     - 1.0 + surface.occlusion, 0.0, 1.0 );
       // Overall strength of the environment specular reflection. Physically 1.0,
       // but a bright HDR sky makes a full-strength reflection read as a wet sheen
       // on floors and other flat surfaces, so it is dialled back a little.
       const float AMBIENT_SPECULAR_INTENSITY = 0.5;
-      GNormalRough = vec4 ( N, roughness );
+      GNormalRough = vec4 ( N, surface.roughness );
       GSpecWeight  = vec4 ( ( F0 * ambient_brdf.x + ambient_brdf.y ) * spec_occlusion * AMBIENT_SPECULAR_INTENSITY, 1.0 );
 }
