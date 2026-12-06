@@ -30,10 +30,10 @@ add_custom_command(
     DEPENDS "${surface_vertex}"
     VERBATIM
 )
-set(SURFACE_ARTIFACTS "${vertex_artifact}")
+set(SHADER_ARTIFACTS "${vertex_artifact}")
 
 if(BUILD_METAL_RENDERER)
-    function(add_metal_surface_stage source stage)
+    function(add_metal_shader_stage source stage)
         get_filename_component(name "${source}" NAME)
         set(msl "${source}.metal")
         set(interface "${source}.interface")
@@ -41,19 +41,19 @@ if(BUILD_METAL_RENDERER)
             OUTPUT "${msl}" "${interface}"
             COMMAND $<TARGET_FILE:metal-shader-tool>
                     --stage "${stage}" --input "${source}" --output "${msl}" --interface "${interface}"
-                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/surface-metal/${name}"
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/stage-metal/${name}"
                     --glslang "${GLSLANG_VALIDATOR_EXECUTABLE}"
                     --spirv-cross "${SPIRV_CROSS_EXECUTABLE}"
                     --metal-compiler "${METAL_COMPILER_EXECUTABLE}"
                     --sdk-root "${METAL_SDK_ROOT}"
             DEPENDS metal-shader-tool "${source}"
-            COMMENT "Compiling Metal surface stage ${name}"
+            COMMENT "Compiling Metal shader stage ${name}"
             VERBATIM
         )
-        set(SURFACE_ARTIFACTS ${SURFACE_ARTIFACTS} "${msl}" "${interface}" PARENT_SCOPE)
+        set(SHADER_ARTIFACTS ${SHADER_ARTIFACTS} "${msl}" "${interface}" PARENT_SCOPE)
     endfunction()
 
-    add_metal_surface_stage("${vertex_artifact}" vert)
+    add_metal_shader_stage("${vertex_artifact}" vert)
 endif()
 
 function(add_surface_shader name)
@@ -83,15 +83,39 @@ function(add_surface_shader name)
         COMMENT "Composing and validating surface shader ${name}"
         VERBATIM
     )
-    list(APPEND SURFACE_ARTIFACTS "${fragment}")
+    list(APPEND SHADER_ARTIFACTS "${fragment}")
     if(BUILD_METAL_RENDERER)
-        add_metal_surface_stage("${fragment}" frag)
+        add_metal_shader_stage("${fragment}" frag)
     endif()
-    set(SURFACE_ARTIFACTS ${SURFACE_ARTIFACTS} PARENT_SCOPE)
+    set(SHADER_ARTIFACTS ${SHADER_ARTIFACTS} PARENT_SCOPE)
 endfunction()
 
 add_surface_shader(pbr)
 add_surface_shader(striped_paint striped_paint.glsl)
+
+set(BUILTIN_SHADER_STAGES
+    lighting.0.comp lighting.1.comp skinning.comp hiz_build.comp cull.comp
+    cluster_mark.vert cluster_mark.frag shadow_depth.vert shadow_depth.frag
+    point_shadow_depth.vert point_shadow_depth.geom point_shadow_depth_mv.vert point_shadow_depth.frag
+    skybox.vert skybox.frag tonemap.vert tonemap.frag
+)
+foreach(stage IN LISTS BUILTIN_SHADER_STAGES)
+    set(source "${SHADER_SOURCE_DIR}/${stage}")
+    set(artifact "${PIPELINE_OUTPUT_DIR}/builtin/${stage}")
+    add_custom_command(
+        OUTPUT "${artifact}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${PIPELINE_OUTPUT_DIR}/builtin"
+        COMMAND ${CMAKE_COMMAND} -E copy "${source}" "${artifact}"
+        DEPENDS "${source}"
+        VERBATIM
+    )
+    list(APPEND SHADER_ARTIFACTS "${artifact}")
+    if(BUILD_METAL_RENDERER AND NOT stage MATCHES "^point_shadow_depth\\.(vert|geom)$")
+        get_filename_component(extension "${stage}" LAST_EXT)
+        string(SUBSTRING "${extension}" 1 -1 kind)
+        add_metal_shader_stage("${artifact}" "${kind}")
+    endif()
+endforeach()
 
 set(PIPELINES
     "clustered_phong|vert=static_mesh.vert|frag=${SURFACE_OUTPUT_DIR}/pbr.frag"
@@ -232,7 +256,7 @@ endforeach()
 # runtime-only ones with no .pln) and the .pln binaries. Building it on a fresh
 # checkout brings the whole game/shaders/ tree up to date.
 add_custom_target(shader-pipelines
-    DEPENDS ${GENERATED_PIPELINES} ${PIPELINE_BINARIES} ${SURFACE_ARTIFACTS}
-    SOURCES ${GENERATED_PIPELINES} ${SURFACE_ARTIFACTS}
+    DEPENDS ${GENERATED_PIPELINES} ${PIPELINE_BINARIES} ${SHADER_ARTIFACTS}
+    SOURCES ${GENERATED_PIPELINES} ${SHADER_ARTIFACTS}
     COMMENT "Generating shader stages and legacy pipeline files"
 )

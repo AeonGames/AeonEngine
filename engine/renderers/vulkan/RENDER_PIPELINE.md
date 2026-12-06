@@ -128,7 +128,7 @@ sequenceDiagram
     RS->>VW: BeginRender(lighting)
     Note over VW: cluster build compute (stage 0)<br/>then open the HDR render pass
 
-    alt scene has a lighting pipeline
+    alt scene enables lighting
         RS->>VW: Spot shadow passes (per caster)
         RS->>VW: Point shadow passes (per caster, cached, multiview)
         RS->>VW: Directional shadow pass
@@ -136,7 +136,7 @@ sequenceDiagram
 
     RS->>RS: BuildRenderQueue(camera frustum)
 
-    alt scene has a lighting pipeline
+    alt scene enables lighting
         RS->>VW: SubmitRenderQueue(DepthPrePass)  — cluster_mark flags active clusters
         RS->>VW: EndDepthPrePass(lighting)  — end pass + barrier + Hi-Z build + light-cull compute
     end
@@ -255,14 +255,14 @@ invocations in the last workgroup from writing past the output allocation.
 `VulkanWindow::BeginRender(lighting)`:
 
 - Refreshes `ClusterParams` with active-cluster skipping disabled.
-- Lazily loads the renderer‑owned depth pre-pass `shaders/cluster_mark` pipeline.
+- Lazily loads the engine-owned `cluster_mark` stages for the depth pre-pass.
 - `DispatchClusterBuild` (compute **stage 0**): allocates the five per‑frame
   clustering SSBOs and builds per‑cluster view‑space **AABBs**, zeroes the global
   light‑index **counter**, and clears the reserved per‑cluster **active flags**.
 - `Barrier`, then `BeginRenderPass` opens the HDR pass for the upcoming depth
   pre‑pass.
 
-If the scene has **no** lighting pipeline, `BeginRender` instead binds empty,
+If the scene has lighting **disabled**, `BeginRender` instead binds empty,
 zeroed light buffers (so the clustered fragment shader safely reads zero lights)
 and opens the HDR pass directly.
 

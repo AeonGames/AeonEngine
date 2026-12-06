@@ -29,6 +29,22 @@ limitations under the License.
 
 namespace AeonGames
 {
+    TEST ( PipelineTests, BuiltinPointShadowSelectsBackendStages )
+    {
+        Pipeline pipeline;
+        pipeline.LoadBuiltin ( BuiltinProgram::POINT_SHADOW );
+        const auto multiview = pipeline.GetShaderCode ( VERT, "Vulkan" );
+        ASSERT_NE ( multiview.find ( "[gl_ViewIndex]" ), std::string_view::npos );
+        EXPECT_EQ ( pipeline.GetShaderCode ( VERT, "OpenGL" ).find ( "[gl_ViewIndex]" ), std::string_view::npos );
+        EXPECT_FALSE ( pipeline.GetShaderCode ( GEOM, "OpenGL" ).empty() );
+        EXPECT_TRUE ( pipeline.GetShaderCode ( GEOM, "Vulkan" ).empty() );
+        EXPECT_TRUE ( pipeline.GetShaderCode ( GEOM, "Metal" ).empty() );
+#ifdef AEON_TEST_HAVE_METAL
+        EXPECT_NE ( pipeline.GetShaderCode ( VERT, "Metal" ).find ( "[[render_target_array_index]]" ), std::string_view::npos );
+        ASSERT_NE ( pipeline.GetShaderInterface ( VERT, "Metal" ), nullptr );
+#endif
+    }
+
     TEST ( SurfaceShaderTests, SharesCookedPipelineAcrossMaterialInstances )
     {
         MaterialMsg paint;

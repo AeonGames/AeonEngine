@@ -309,7 +309,7 @@ namespace AeonGames
         renderer->LoadPipeline ( draw_pipeline );
 
         Pipeline skinning_pipeline;
-        skinning_pipeline.LoadFromId ( "shaders/skinning.txt"_crc32 );
+        skinning_pipeline.LoadBuiltin ( BuiltinProgram::SKINNING );
         renderer->LoadPipeline ( skinning_pipeline );
 
         const Matrix4x4 model{};

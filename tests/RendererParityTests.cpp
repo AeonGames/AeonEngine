@@ -533,7 +533,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline lighting;
-        lighting.LoadFromId ( "shaders/lighting.txt"_crc32 );
+        lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
         shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
@@ -668,7 +668,7 @@ namespace AeonGames
         BuildTexturedQuad ( mesh );
         renderer->LoadMesh ( mesh );
         Pipeline lighting;
-        lighting.LoadFromId ( "shaders/lighting.txt"_crc32 );
+        lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
         shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );
@@ -843,7 +843,7 @@ namespace AeonGames
         material.LoadFromId ( "polesign/materials/default.txt"_crc32 );
         renderer->LoadMaterial ( material );
         Scene scene;
-        scene.SetLightingPipeline ( ResourceId{"Pipeline"_crc32, "shaders/lighting.txt"} );
+        scene.SetLightingEnabled ( true );
         AddDrawable ( scene, mesh, shading, material, Vector3{-0.8f, 5.0f, 0.0f} );
         AddDrawable ( scene, mesh, shading, material, Vector3{ 0.8f, 5.0f, 0.0f} );
 
@@ -901,7 +901,7 @@ namespace AeonGames
         auto render = [&] ( bool aIncludeHidden )
         {
             Scene scene;
-            scene.SetLightingPipeline ( ResourceId{"Pipeline"_crc32, "shaders/lighting.txt"} );
+            scene.SetLightingEnabled ( true );
             const Vector3 camera_facing{90.0f, 0.0f, 0.0f};
             AddDrawable ( scene, mesh, shading, material, Vector3{0.0f, 4.0f, 0.0f}, camera_facing,
                           Vector3{1.5f, 1.5f, 1.0f} );

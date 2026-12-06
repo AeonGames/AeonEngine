@@ -245,6 +245,12 @@ namespace AeonGames
         { GEOM, "geometry" }
     };
 
+    /** @brief Shader and fixed-function configurations owned by the engine's passes. */
+    enum class BuiltinProgram
+    {
+        LIGHTING, SKINNING, DEPTH_PREPASS, SHADOW, POINT_SHADOW, HIZ, VISIBILITY_CULL, SKYBOX, TONEMAP
+    };
+
     /** Rendering pipeline resource.
      *
      * Manages shader code and topology classification for a rendering pipeline.
@@ -261,6 +267,10 @@ namespace AeonGames
         DLL Pipeline();
         /** Virtual destructor. */
         DLL virtual ~Pipeline();
+        /** @brief Load the individual cooked stages and state for an engine pass. */
+        DLL void LoadBuiltin ( BuiltinProgram aProgram );
+        /** @brief Load the individual cooked stages for an opaque material surface. */
+        DLL void LoadSurface ( std::string_view aName );
         /** Load pipeline data from a memory buffer.
          * @param aBuffer Pointer to the buffer containing pipeline data.
          * @param aBufferSize Size of the buffer in bytes.
@@ -350,5 +360,8 @@ namespace AeonGames
         PipelineBlendState mBlendState{};
         PipelineMultisampleState mMultisampleState{};
     };
+
+    /** @brief Resolve an engine pass's shared pipeline description from the resource cache. */
+    DLL const Pipeline& GetBuiltinPipeline ( BuiltinProgram aProgram );
 }
 #endif

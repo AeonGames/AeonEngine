@@ -247,7 +247,7 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
             {
                 return;
             }
-            mClusterMarkAsset.LoadFromFile ( "shaders/cluster_mark" );
+            mClusterMarkAsset.LoadBuiltin ( BuiltinProgram::DEPTH_PREPASS );
             mClusterMark = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mClusterMarkAsset );
         }
 
@@ -255,12 +255,12 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
         {
             if ( mShadowDepth == nullptr )
             {
-                mShadowDepthAsset.LoadFromFile ( "shaders/shadow_depth" );
+                mShadowDepthAsset.LoadBuiltin ( BuiltinProgram::SHADOW );
                 mShadowDepth = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mShadowDepthAsset );
             }
             if ( mPointShadowDepth == nullptr )
             {
-                mPointShadowDepthAsset.LoadFromFile ( "shaders/point_shadow_depth" );
+                mPointShadowDepthAsset.LoadBuiltin ( BuiltinProgram::POINT_SHADOW );
                 mPointShadowDepth = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mPointShadowDepthAsset );
             }
         }
@@ -269,12 +269,12 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
         {
             if ( mSkybox == nullptr )
             {
-                mSkyboxAsset.LoadFromFile ( "shaders/skybox" );
+                mSkyboxAsset.LoadBuiltin ( BuiltinProgram::SKYBOX );
                 mSkybox = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mSkyboxAsset );
             }
             if ( mTonemap == nullptr )
             {
-                mTonemapAsset.LoadFromFile ( "shaders/tonemap" );
+                mTonemapAsset.LoadBuiltin ( BuiltinProgram::TONEMAP );
                 mTonemap = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mTonemapAsset );
             }
         }
@@ -285,7 +285,7 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
             {
                 return;
             }
-            mHiZAsset.LoadFromFile ( "shaders/hiz_build" );
+            mHiZAsset.LoadBuiltin ( BuiltinProgram::HIZ );
             mHiZ = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mHiZAsset );
         }
 
@@ -295,7 +295,7 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
             {
                 return;
             }
-            mCullAsset.LoadFromFile ( "shaders/cull" );
+            mCullAsset.LoadBuiltin ( BuiltinProgram::VISIBILITY_CULL );
             mCull = std::make_unique<MetalPipeline> ( ( __bridge void* ) mDevice, mCullAsset );
         }
 
@@ -979,16 +979,16 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
                                      bindings, 0, &window->GetClusterParams(), &window->GetMatrices(),
                                      &window->GetLights(), nullptr, textures );
             culled_batches.push_back ( CulledBatch
-            {
-                head.mMesh,
-                mImpl->mMeshes.at ( head.mMesh->GetConsecutiveId() ).get(),
-                mImpl->mPipelines.at ( head.mPipeline->GetConsecutiveId() ).get(),
-                head.mMaterial,
-                commands,
-                models,
-                materials,
-                count,
-            } );
+                                       {
+                                           head.mMesh,
+                                           mImpl->mMeshes.at ( head.mMesh->GetConsecutiveId() ).get(),
+                                           mImpl->mPipelines.at ( head.mPipeline->GetConsecutiveId() ).get(),
+                                           head.mMaterial,
+                                           commands,
+                                           models,
+                                           materials,
+                                           count,
+                                       } );
         } );
 
         for ( CulledBatch& batch : culled_batches )

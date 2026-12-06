@@ -15,10 +15,12 @@ limitations under the License.
 */
 
 #include <unordered_map>
+#include "aeongames/AeonEngine.hpp"
 #include "aeongames/CRC.hpp"
 #include "aeongames/Pipeline.hpp"
 #include "aeongames/ProtoBufClasses.hpp"
 #include "aeongames/ProtoBufHelpers.hpp"
+#include "aeongames/ResourceCache.hpp"
 #ifdef _MSC_VER
 #pragma warning( push )
 #pragma warning( disable : PROTOBUF_WARNINGS )
@@ -61,6 +63,162 @@ namespace AeonGames
 
     Pipeline::~Pipeline()
         = default;
+
+    namespace
+    {
+        std::string LoadShaderArtifact ( const std::string& aPath )
+        {
+            const size_t size = GetResourceSize ( aPath );
+            if ( size == 0 )
+            {
+                throw std::runtime_error ( "Missing or empty shader stage artifact: " + aPath );
+            }
+            std::string source ( size, '\0' );
+            LoadResource ( aPath, source.data(), source.size() );
+            return source;
+        }
+
+#ifdef AEON_HAVE_METAL_SHADERS
+        void LoadMetalInterface ( PipelineMsg& aDescription, const std::string& aStagePath,
+                                  PipelineMsg_ShaderInterface_Stage aStage, uint32_t aComputeIndex = 0 )
+        {
+            const std::string path = aStagePath + ".interface";
+            auto* interface = ( *aDescription.mutable_shader_interface() ) ["Metal"].add_stage();
+            if ( !interface->ParseFromString ( LoadShaderArtifact ( path ) ) ||
+                 interface->stage() != aStage || interface->entry_point().empty() )
+            {
+                throw std::runtime_error ( "Invalid Metal shader stage interface: " + path );
+            }
+            interface->set_compute_stage_index ( aComputeIndex );
+        }
+#endif
+
+        void LoadGraphicsStages ( PipelineMsg& aDescription, const std::string& aVertex,
+                                  const std::string& aFragment, const std::string& aMultiviewVertex = {},
+                                  const std::string& aGeometry = {} )
+        {
+            ( *aDescription.mutable_vert() ) [""] = LoadShaderArtifact ( aVertex );
+            ( *aDescription.mutable_frag() ) [""] = LoadShaderArtifact ( aFragment );
+            if ( !aMultiviewVertex.empty() )
+            {
+                ( *aDescription.mutable_vert() ) ["Vulkan"] = LoadShaderArtifact ( aMultiviewVertex );
+                ( *aDescription.mutable_geom() ) ["OpenGL"] = LoadShaderArtifact ( aGeometry );
+            }
+#ifdef AEON_HAVE_METAL_SHADERS
+            const auto& metal_vertex = aMultiviewVertex.empty() ? aVertex : aMultiviewVertex;
+            ( *aDescription.mutable_vert() ) ["Metal"] = LoadShaderArtifact ( metal_vertex + ".metal" );
+            ( *aDescription.mutable_frag() ) ["Metal"] = LoadShaderArtifact ( aFragment + ".metal" );
+            LoadMetalInterface ( aDescription, metal_vertex, PipelineMsg_ShaderInterface_Stage_STAGE_VERTEX );
+            LoadMetalInterface ( aDescription, aFragment, PipelineMsg_ShaderInterface_Stage_STAGE_FRAGMENT );
+#endif
+        }
+
+        void LoadComputeStages ( PipelineMsg& aDescription, std::initializer_list<const char*> aSources )
+        {
+            auto& stages = ( *aDescription.mutable_comp() ) [""];
+#ifdef AEON_HAVE_METAL_SHADERS
+            auto& metal_stages = ( *aDescription.mutable_comp() ) ["Metal"];
+#endif
+            for ( const char * name : aSources )
+            {
+                const std::string path = std::string {"shaders/builtin/"} + name;
+                stages.add_stage ( LoadShaderArtifact ( path ) );
+#ifdef AEON_HAVE_METAL_SHADERS
+                LoadMetalInterface ( aDescription, path, PipelineMsg_ShaderInterface_Stage_STAGE_COMPUTE,
+                                     static_cast<uint32_t> ( metal_stages.stage_size() ) );
+                metal_stages.add_stage ( LoadShaderArtifact ( path + ".metal" ) );
+#endif
+            }
+        }
+    }
+
+    void Pipeline::LoadSurface ( std::string_view aName )
+    {
+        PipelineMsg description;
+        LoadGraphicsStages ( description, "shaders/surfaces/mesh.vert",
+                             "shaders/surfaces/" + std::string {aName} + ".frag" );
+        if ( aName != "pbr" )
+        {
+            auto* blend = description.mutable_blend();
+            blend->set_enabled ( PipelineMsg_Toggle_DISABLED );
+            blend->set_color_write_mask ( PipelineBlendState{}.color_write_mask );
+        }
+        LoadFromPBMsg ( description );
+    }
+
+    void Pipeline::LoadBuiltin ( BuiltinProgram aProgram )
+    {
+        PipelineMsg description;
+        const std::string directory = "shaders/builtin/";
+        const auto graphics = [&] ( const char* aName )
+        {
+            const std::string base = directory + aName;
+            LoadGraphicsStages ( description, base + ".vert", base + ".frag" );
+        };
+        switch ( aProgram )
+        {
+        case BuiltinProgram::LIGHTING:
+            LoadComputeStages ( description, {"lighting.0.comp", "lighting.1.comp"} );
+            break;
+        case BuiltinProgram::SKINNING:
+            LoadComputeStages ( description, {"skinning.comp"} );
+            break;
+        case BuiltinProgram::DEPTH_PREPASS:
+            graphics ( "cluster_mark" );
+            break;
+        case BuiltinProgram::SHADOW:
+            graphics ( "shadow_depth" );
+            break;
+        case BuiltinProgram::POINT_SHADOW:
+            LoadGraphicsStages ( description, directory + "point_shadow_depth.vert", directory + "point_shadow_depth.frag",
+                                 directory + "point_shadow_depth_mv.vert", directory + "point_shadow_depth.geom" );
+            break;
+        case BuiltinProgram::HIZ:
+            LoadComputeStages ( description, {"hiz_build.comp"} );
+            break;
+        case BuiltinProgram::VISIBILITY_CULL:
+            LoadComputeStages ( description, {"cull.comp"} );
+            break;
+        case BuiltinProgram::SKYBOX:
+            graphics ( "skybox" );
+            break;
+        case BuiltinProgram::TONEMAP:
+            graphics ( "tonemap" );
+            break;
+        default:
+            throw std::runtime_error ( "Invalid built-in shader program" );
+        }
+        LoadFromPBMsg ( description );
+    }
+
+    const Pipeline& GetBuiltinPipeline ( BuiltinProgram aProgram )
+    {
+        uint32_t key;
+        switch ( aProgram )
+        {
+        case BuiltinProgram::LIGHTING:
+            key = "builtin:lighting"_crc32;
+            break;
+        case BuiltinProgram::SKINNING:
+            key = "builtin:skinning"_crc32;
+            break;
+        default:
+            throw std::runtime_error ( "Built-in program does not use the shared pipeline cache" );
+        }
+        if ( const auto * pipeline = GetResource ( key ).Get<Pipeline>() )
+        {
+            return *pipeline;
+        }
+        auto pipeline = std::make_unique<Pipeline>();
+        pipeline->LoadBuiltin ( aProgram );
+        const auto* stored = StoreResource ( key, UniqueAnyPtr {std::move ( pipeline ) } ).Get<Pipeline>();
+        if ( stored == nullptr )
+        {
+            throw std::runtime_error ( "Built-in shader pipeline cache key is already in use" );
+        }
+        return *stored;
+    }
+
     uint32_t Pipeline::GetTopologyClass() const
     {
         return mTopologyClass;

@@ -70,6 +70,7 @@ game/config
 # the binary .pln are covered by *.pln above.)
 game/shaders/*.txt
 game/shaders/surfaces/
+game/shaders/builtin/
 game/**/*.png
 # Environment maps are cooked into the game tree from the source under assets/.
 game/**/*.hdr

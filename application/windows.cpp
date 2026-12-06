@@ -806,7 +806,7 @@ namespace AeonGames
                 // Hand the whole frame to the renderer: it brackets
                 // BeginRender/EndRender, builds the render queue from the window
                 // frustum, runs the depth pre-pass and light culling when the
-                // scene has a lighting pipeline, submits the shading pass and
+                // scene enables lighting, submits the shading pass and
                 // composites the overlay.
                 if ( frametime_target != 0u )
                 {

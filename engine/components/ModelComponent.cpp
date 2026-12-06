@@ -364,14 +364,7 @@ namespace AeonGames
         {
             return;
         }
-        // The skinning compute pipeline is renderer-agnostic and shared across
-        // every skinned model; fetch (and cache) it from the resource store.
-        static const ResourceId skinning_pipeline_id{ "Pipeline", "shaders/skinning.txt" };
-        const Pipeline* skinning_pipeline = skinning_pipeline_id.Get<Pipeline>();
-        if ( !skinning_pipeline )
-        {
-            return;
-        }
+        const Pipeline& skinning_pipeline = GetBuiltinPipeline ( BuiltinProgram::SKINNING );
         // Upload the per-joint pose*inverse-bind matrices computed in Update()
         // as a storage buffer the compute kernel reads.
         size_t used_bones_size = skeleton->GetJoints().size() * sizeof ( float ) * 16;
@@ -410,7 +403,7 @@ namespace AeonGames
             // pipeline (position, normal, tangent, bitangent, uv).
             size_t skinned_size = static_cast<size_t> ( mesh->GetVertexCount() ) * Mesh::kSkinnedVertexStride;
             mSkinnedVertices[i] = aRenderer.AllocateSingleFrameStorageMemory ( aWindowId, skinned_size );
-            aRenderer.Skin ( aWindowId, *skinning_pipeline, *mesh, skinning_matrices, mSkinnedVertices[i] );
+            aRenderer.Skin ( aWindowId, skinning_pipeline, *mesh, skinning_matrices, mSkinnedVertices[i] );
             dispatched = true;
         }
         // Make the compute writes visible to the subsequent draw traversals.

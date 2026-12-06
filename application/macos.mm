@@ -314,8 +314,8 @@ namespace AeonGames
         @autoreleasepool
         {
             if ( mNSWindow )
-        {
-            [mNSWindow close];
+            {
+                [mNSWindow close];
                 mNSWindow = nil;
             }
         }
@@ -721,7 +721,7 @@ namespace AeonGames
                         // Hand the whole frame to the renderer: it brackets
                         // BeginRender/EndRender, builds the render queue from the
                         // window frustum, runs the depth pre-pass and light
-                        // culling when the scene has a lighting pipeline, submits
+                        // culling when the scene enables lighting, submits
                         // the shading pass and composites the overlay.
                         BeginScreenshotFrame ( ( __bridge void* ) mNSView );
                         mRenderer->RenderScene ( ( __bridge void* ) mNSView, aScene, mGuiOverlay.get() );

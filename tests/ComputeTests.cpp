@@ -320,7 +320,7 @@ namespace AeonGames
         DestroyHiddenRenderWindow ( hwnd );
     }
 
-    /** @brief Dispatch the combined shaders/lighting pipeline, which carries
+    /** @brief Dispatch the built-in lighting program, which carries
      *  both clustering compute stages (cluster-build then light-cull) as a
      *  single ordered multi-compute Pipeline, and verify the per-cluster light
      *  grid is populated.
@@ -363,7 +363,7 @@ namespace AeonGames
 
         // One pipeline resource carrying both compute stages in dispatch order.
         Pipeline lighting;
-        lighting.LoadFromId ( "shaders/lighting.txt"_crc32 );
+        lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         ASSERT_EQ ( lighting.GetComputeStageCount(), 2u )
                 << "combined lighting pipeline must carry two compute stages";
         renderer->LoadPipeline ( lighting );
@@ -495,7 +495,7 @@ namespace AeonGames
         // and drives the BeginRender (cluster-build) / EndDepthPrePass
         // (light-cull) depth/cull lifecycle.
         Pipeline lighting;
-        lighting.LoadFromId ( "shaders/lighting.txt"_crc32 );
+        lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
 
         // A real mesh whose vertex layout matches the cluster_mark pipeline
@@ -701,7 +701,7 @@ namespace AeonGames
         };
 
         Pipeline skinning;
-        skinning.LoadFromId ( "shaders/skinning.txt"_crc32 );
+        skinning.LoadBuiltin ( BuiltinProgram::SKINNING );
         renderer->LoadPipeline ( skinning );
 
         const uint32_t group_count = ( vertex_count + local_size - 1 ) / local_size;
@@ -847,7 +847,7 @@ namespace AeonGames
         renderer->SetLights ( window, std::span<const GpuLight> {&light, 1} );
 
         Pipeline lighting;
-        lighting.LoadFromId ( "shaders/lighting.txt"_crc32 );
+        lighting.LoadBuiltin ( BuiltinProgram::LIGHTING );
         renderer->LoadPipeline ( lighting );
         Pipeline shading;
         shading.LoadFromId ( "shaders/clustered_phong.txt"_crc32 );

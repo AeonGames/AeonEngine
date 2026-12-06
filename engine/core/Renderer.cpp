@@ -90,7 +90,7 @@ namespace AeonGames
         // primitives the backends implement. Keeping it here (rather than
         // duplicated per backend) means OpenGL and Vulkan render the scene
         // through identical logic.
-        const Pipeline* lighting = aScene.GetLightingPipeline();
+        const Pipeline* lighting = aScene.IsLightingEnabled() ? &GetBuiltinPipeline ( BuiltinProgram::LIGHTING ) : nullptr;
         if ( !mBenchmarkInitialized )
         {
             InitBenchmark();
@@ -188,8 +188,7 @@ namespace AeonGames
         aScene.BuildRenderQueue ( GetFrustum ( aWindowId ) );
         if ( lighting )
         {
-            // Depth pre-pass: flag clusters containing visible geometry with the
-            // renderer's marking pipeline before light culling.
+            // Depth pre-pass feeds Hi-Z before light culling.
             MaybeRecordTimestamp ( aWindowId, 1 );
             SubmitRenderQueue ( aWindowId, aScene, RenderPass::DepthPrePass );
             MaybeRecordTimestamp ( aWindowId, 2 );

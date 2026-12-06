@@ -390,9 +390,10 @@ namespace AeonGames
             throw std::runtime_error ( "required options: --input --output --work-dir --glslang --spirv-cross --metal-compiler --sdk-root" );
         }
         if ( mStandaloneStage.empty() != mInterfaceOutput.empty() ||
-             ( !mStandaloneStage.empty() && mStandaloneStage != "vert" && mStandaloneStage != "frag" ) )
+             ( !mStandaloneStage.empty() && mStandaloneStage != "vert" &&
+               mStandaloneStage != "frag" && mStandaloneStage != "comp" ) )
         {
-            throw std::runtime_error ( "standalone stages require --stage vert|frag and --interface <output>" );
+            throw std::runtime_error ( "standalone stages require --stage vert|frag|comp and --interface <output>" );
         }
     }
 
@@ -451,7 +452,7 @@ namespace AeonGames
 
         if ( !mStandaloneStage.empty() )
         {
-            const StageDescription& stage = kStages[mStandaloneStage == "vert" ? 0 : 1];
+            const StageDescription& stage = kStages[mStandaloneStage == "vert" ? 0 : mStandaloneStage == "frag" ? 1 : 2];
             PipelineMsg_ShaderInterface interface;
             const std::string source = compile ( ReadFile ( mInput ), stage, 0, interface );
             std::string metadata;

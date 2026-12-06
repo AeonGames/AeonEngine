@@ -151,18 +151,14 @@ namespace AeonGames
         return mFrameLights.Get();
     }
 
-    void Scene::SetLightingPipeline ( const ResourceId& aResourceId )
+    void Scene::SetLightingEnabled ( bool aEnabled )
     {
-        mLightingPipeline = aResourceId;
+        mLightingEnabled = aEnabled;
     }
 
-    const Pipeline* Scene::GetLightingPipeline() const
+    bool Scene::IsLightingEnabled() const
     {
-        if ( mLightingPipeline.GetPath() == 0 )
-        {
-            return nullptr;
-        }
-        return mLightingPipeline.Get<Pipeline>();
+        return mLightingEnabled;
     }
 
     void Scene::SetEnvironmentMap ( const ResourceId& aResourceId )
@@ -1215,18 +1211,7 @@ namespace AeonGames
             scene_buffer.mutable_camera()->set_near_plane ( mNear );
             scene_buffer.mutable_camera()->set_far_plane ( mFar );
         }
-        if ( mLightingPipeline.GetPath() != 0 )
-        {
-            std::string path = mLightingPipeline.GetPathString();
-            if ( !path.empty() )
-            {
-                *scene_buffer.mutable_lighting_pipeline()->mutable_path() = path;
-            }
-            else
-            {
-                scene_buffer.mutable_lighting_pipeline()->set_id ( mLightingPipeline.GetPath() );
-            }
-        }
+        scene_buffer.set_lighting_enabled ( mLightingEnabled );
         if ( mEnvironmentMap.GetPath() != 0 )
         {
             std::string path = mEnvironmentMap.GetPathString();
@@ -1323,13 +1308,17 @@ namespace AeonGames
         mNear = ( mNear == 0.0f ) ? 1.0f : mNear;
         mFar = scene_buffer.camera().far_plane();
         mFar = ( mFar == 0.0f ) ? 1600.0f : mFar;
-        if ( scene_buffer.has_lighting_pipeline() )
+        mLightingEnabled = scene_buffer.lighting_enabled();
+        if ( !scene_buffer.has_lighting_enabled() && scene_buffer.has_lighting_pipeline() )
         {
-            mLightingPipeline = ResourceId{ "Pipeline"_crc32, GetReferenceMsgId ( scene_buffer.lighting_pipeline() ) };
-        }
-        else
-        {
-            mLightingPipeline = ResourceId{};
+            const uint32_t legacy = GetReferenceMsgId ( scene_buffer.lighting_pipeline() );
+            mLightingEnabled = legacy != 0;
+            if ( legacy != 0 && legacy != "shaders/lighting"_crc32 &&
+                 legacy != "shaders/lighting.txt"_crc32 && legacy != "shaders/lighting.pln"_crc32 )
+            {
+                std::cout << LogLevel::Warning << "Legacy scene lighting pipeline is no longer used; "
+                          << "using built-in clustered lighting instead." << std::endl;
+            }
         }
         if ( scene_buffer.has_environment_map() )
         {

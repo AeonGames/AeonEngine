@@ -57,7 +57,7 @@ namespace AeonGames
         mScene.SetNear ( 0.01f );
         mScene.SetFar ( 200 );
         mScene.SetAmbient ( {1, 1, 1, 0.25f} );
-        mScene.SetLightingPipeline ( {"Pipeline", "shaders/lighting"} );
+        mScene.SetLightingEnabled ( true );
         auto node = std::make_unique<Node>();
         node->SetId ( "Character" );
         mCharacterNode = mScene.Add ( std::move ( node ) );

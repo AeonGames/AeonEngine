@@ -228,14 +228,12 @@ namespace AeonGames
         DLL std::span<const GpuLight> GetFrameLights() const;
         /**@}*/
 
-        /** @name Per-frame lighting/clustering compute pipeline */
+        /** @name Scene lighting and environment */
         /**@{*/
-        /** @brief Set the compute pipeline dispatched once per frame (e.g. light
-         *  clustering) by resource id. Pass an empty id to disable. */
-        DLL void SetLightingPipeline ( const ResourceId& aResourceId );
-        /** @brief Get the per-frame compute pipeline, loading it from the cache
-         *  if set, or nullptr when none is configured. */
-        DLL const Pipeline* GetLightingPipeline() const;
+        /** @brief Enable or disable the built-in clustered lighting path. */
+        DLL void SetLightingEnabled ( bool aEnabled );
+        /** @brief Check whether the scene runs the clustered lighting path. */
+        DLL bool IsLightingEnabled() const;
         /** @brief Set the scene environment map (an equirectangular HDR) by
          *  resource id. Drawn as a skybox and, later, the source for image-based
          *  lighting. Pass an empty id to disable. */
@@ -438,7 +436,7 @@ namespace AeonGames
         /// when a batch grows beyond any previously seen size.
         mutable std::vector<Matrix4x4> mInstanceTransforms{};
         FrameLightContainer mFrameLights{};
-        ResourceId mLightingPipeline{};
+        bool mLightingEnabled{false};
         ResourceId mEnvironmentMap{};
         /// @brief Cached order-2 spherical-harmonic coefficients (9) of the
         /// environment radiance, projected once and keyed by the Texture they

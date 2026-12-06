@@ -14,7 +14,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 #include <mutex>
-#include "aeongames/ProtoBufClasses.hpp"
 #include "aeongames/ProtoBufHelpers.hpp"
 #include "aeongames/Node.hpp"
 #include "aeongames/Mesh.hpp"
@@ -36,7 +35,6 @@ limitations under the License.
 #pragma warning( disable : PROTOBUF_WARNINGS )
 #endif
 #include "model.pb.h"
-#include "pipeline.pb.h"
 #ifdef _MSC_VER
 #pragma warning( pop )
 #endif
@@ -45,18 +43,6 @@ namespace AeonGames
 {
     namespace
     {
-        std::string LoadShaderArtifact ( const std::string& aPath )
-        {
-            const size_t size = GetResourceSize ( aPath );
-            if ( size == 0 )
-            {
-                throw std::runtime_error ( "Missing or empty surface shader artifact: " + aPath );
-            }
-            std::string source ( size, '\0' );
-            LoadResource ( aPath, source.data(), source.size() );
-            return source;
-        }
-
         ResourceId LoadSurfacePipeline ( std::string_view aName )
         {
             const std::string directory = "shaders/surfaces/";
@@ -67,35 +53,8 @@ namespace AeonGames
                 return id;
             }
 
-            const std::string vertex = directory + "mesh.vert";
-            PipelineMsg description;
-            ( *description.mutable_vert() ) [""] = LoadShaderArtifact ( vertex );
-            ( *description.mutable_frag() ) [""] = LoadShaderArtifact ( fragment );
-            if ( aName != "pbr" )
-            {
-                auto* blend = description.mutable_blend();
-                blend->set_enabled ( PipelineMsg_Toggle_DISABLED );
-                blend->set_color_write_mask ( PipelineBlendState{}.color_write_mask );
-            }
-#ifdef AEON_HAVE_METAL_SHADERS
-            ( *description.mutable_vert() ) ["Metal"] = LoadShaderArtifact ( vertex + ".metal" );
-            ( *description.mutable_frag() ) ["Metal"] = LoadShaderArtifact ( fragment + ".metal" );
-            auto* interfaces = & ( *description.mutable_shader_interface() ) ["Metal"];
-            const auto load_interface = [&] ( const std::string & aStagePath, PipelineMsg_ShaderInterface_Stage aStage )
-            {
-                const std::string path = aStagePath + ".interface";
-                auto* interface = interfaces->add_stage();
-                if ( !interface->ParseFromString ( LoadShaderArtifact ( path ) ) ||
-                     interface->stage() != aStage || interface->entry_point().empty() )
-                {
-                    throw std::runtime_error ( "Invalid Metal surface shader interface: " + path );
-                }
-            };
-            load_interface ( vertex, PipelineMsg_ShaderInterface_Stage_STAGE_VERTEX );
-            load_interface ( fragment, PipelineMsg_ShaderInterface_Stage_STAGE_FRAGMENT );
-#endif
             auto pipeline = std::make_unique<Pipeline>();
-            pipeline->LoadFromPBMsg ( description );
+            pipeline->LoadSurface ( aName );
             if ( StoreResource ( id.GetPath(), UniqueAnyPtr {std::move ( pipeline ) } ).Get<Pipeline>() == nullptr )
             {
                 throw std::runtime_error ( "Surface shader cache key is already in use: " + fragment );

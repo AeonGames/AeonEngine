@@ -565,12 +565,8 @@ class SCN_OT_exporter(bpy.types.Operator):
             scene_buffer.camera.near_plane = camera.clip_start
             scene_buffer.camera.far_plane = camera.clip_end
 
-        # 3b. Clustered Forward+ lighting pipeline. The engine only runs the
-        #     light-culling/compute passes (and therefore shades anything with
-        #     scene lights) when the scene references a lighting pipeline;
-        #     without it geometry renders unlit. Default to the engine's
-        #     stock lighting program so exported scenes are lit out of the box.
-        scene_buffer.lighting_pipeline.path = "shaders/lighting"
+        # 3b. Enable the engine's clustered lighting passes for exported scenes.
+        scene_buffer.lighting_enabled = True
 
         # 3c. Skybox / image based lighting, taken from the world's environment
         #     texture so the .blend stays the single source for it.

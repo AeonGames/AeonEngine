@@ -137,13 +137,13 @@ namespace AeonGames
         // Preload the renderer-owned pipelines so their synchronous GLSL compile
         // happens here, during window init, rather than stalling the first frame
         // that first needs each one (which showed up as a one-off startup hitch).
-        mClusterMarkPipeline.LoadFromFile ( "shaders/cluster_mark" );
+        mClusterMarkPipeline.LoadBuiltin ( BuiltinProgram::DEPTH_PREPASS );
         mClusterMarkLoaded = true;
-        mShadowDepthPipeline.LoadFromFile ( "shaders/shadow_depth" );
+        mShadowDepthPipeline.LoadBuiltin ( BuiltinProgram::SHADOW );
         mShadowDepthLoaded = true;
-        mPointShadowDepthPipeline.LoadFromFile ( "shaders/point_shadow_depth" );
+        mPointShadowDepthPipeline.LoadBuiltin ( BuiltinProgram::POINT_SHADOW );
         mPointShadowDepthLoaded = true;
-        mTonemapPipeline.LoadFromFile ( "shaders/tonemap" );
+        mTonemapPipeline.LoadBuiltin ( BuiltinProgram::TONEMAP );
         mTonemapLoaded = true;
         /// @todo Initial clear color should be configurable.
         glClearColor ( 0.5f, 0.5f, 0.5f, 1.0f );
@@ -425,8 +425,8 @@ namespace AeonGames
         // A single object: hardware-instanced aInstanceCount times (e.g. the
         // editor grid draws one line matrix repeated across gl_InstanceID).
         RenderCommon ( { &aModelMatrix, 1 }, aMesh, aPipeline, aMaterial, aTopology,
-                     aVertexStart, aVertexCount, aInstanceCount, aFirstInstance,
-                     aSkinnedVertices, aRenderPass );
+                       aVertexStart, aVertexCount, aInstanceCount, aFirstInstance,
+                       aSkinnedVertices, aRenderPass );
     }
 
     void OpenGLWindow::RenderCommon ( std::span<const Matrix4x4> aModelMatrices,
@@ -442,21 +442,21 @@ namespace AeonGames
                                       RenderPass aRenderPass ) const
     {
         if ( aModelMatrices.empty() )
-    {
-        return;
-    }
-    // Resolve the optional pre-skinned vertex buffer produced by the compute
-    // skinning pre-pass. When present it is bound as the vertex array source
-    // in place of the mesh's rest-pose vertices, using its compact 56-byte
-    // stride (weight data dropped) instead of the mesh's own 64-byte stride.
-    // Batched instancing is never skinned, so those callers pass null here.
-    GLuint skinned_vertex_buffer_id = 0;
-    size_t skinned_vertex_offset = 0;
-    size_t skinned_vertex_stride = 0;
-    if ( aSkinnedVertices != nullptr && aSkinnedVertices->GetMemoryPoolBuffer() != nullptr )
-    {
-        skinned_vertex_buffer_id =
-            reinterpret_cast<const OpenGLBuffer&> ( aSkinnedVertices->GetMemoryPoolBuffer()->GetBuffer() ).GetBufferId();
+        {
+            return;
+        }
+        // Resolve the optional pre-skinned vertex buffer produced by the compute
+        // skinning pre-pass. When present it is bound as the vertex array source
+        // in place of the mesh's rest-pose vertices, using its compact 56-byte
+        // stride (weight data dropped) instead of the mesh's own 64-byte stride.
+        // Batched instancing is never skinned, so those callers pass null here.
+        GLuint skinned_vertex_buffer_id = 0;
+        size_t skinned_vertex_offset = 0;
+        size_t skinned_vertex_stride = 0;
+        if ( aSkinnedVertices != nullptr && aSkinnedVertices->GetMemoryPoolBuffer() != nullptr )
+        {
+            skinned_vertex_buffer_id =
+                reinterpret_cast<const OpenGLBuffer&> ( aSkinnedVertices->GetMemoryPoolBuffer()->GetBuffer() ).GetBufferId();
             skinned_vertex_offset = aSkinnedVertices->GetOffset();
             skinned_vertex_stride = Mesh::kSkinnedVertexStride;
         }
@@ -465,9 +465,9 @@ namespace AeonGames
         // that ignore the item's own pipeline and material; the shading pass uses
         // the item's pipeline.
         switch ( aRenderPass )
-    {
-    case RenderPass::ShadowPass:
-        mOpenGLRenderer.BindPipeline ( mInPointShadowPass ? mPointShadowDepthPipeline : mShadowDepthPipeline );
+        {
+        case RenderPass::ShadowPass:
+            mOpenGLRenderer.BindPipeline ( mInPointShadowPass ? mPointShadowDepthPipeline : mShadowDepthPipeline );
             BindShadowPassState();
             break;
         case RenderPass::DepthPrePass:
@@ -487,8 +487,8 @@ namespace AeonGames
         // Material state applies only to the shading pass; the substituted
         // shadow/depth pipelines ignore it.
         if ( aRenderPass != RenderPass::ShadowPass && aRenderPass != RenderPass::DepthPrePass && aMaterial != nullptr )
-    {
-        mOpenGLRenderer.SetMaterial ( *aMaterial );
+        {
+            mOpenGLRenderer.SetMaterial ( *aMaterial );
             // Deliver the material's bindless record index per-instance (one copy
             // per model matrix) so the shading shader selects it by gl_InstanceID,
             // parallel to BindObjectMatrices.
@@ -506,8 +506,8 @@ namespace AeonGames
         const OpenGLMesh* gl_mesh = mOpenGLRenderer.GetOpenGLMesh ( aMesh );
         const bool pooled = ( gl_mesh != nullptr && gl_mesh->IsPooled() && skinned_vertex_buffer_id == 0 );
         if ( aMesh.GetIndexCount() )
-    {
-        if ( pooled )
+        {
+            if ( pooled )
             {
                 glDrawElementsInstancedBaseVertexBaseInstance (
                     TopologyMap[aTopology],
@@ -557,15 +557,15 @@ namespace AeonGames
                                           RenderPass aRenderPass ) const
     {
         if ( aMeshes.empty() )
-    {
-        return;
-    }
-    // Same pass-pipeline selection and engine state as RenderCommon: shadow /
-    // depth-pre passes substitute the renderer-owned depth-only pipelines.
-    switch ( aRenderPass )
-    {
-    case RenderPass::ShadowPass:
-        mOpenGLRenderer.BindPipeline ( mInPointShadowPass ? mPointShadowDepthPipeline : mShadowDepthPipeline );
+        {
+            return;
+        }
+        // Same pass-pipeline selection and engine state as RenderCommon: shadow /
+        // depth-pre passes substitute the renderer-owned depth-only pipelines.
+        switch ( aRenderPass )
+        {
+        case RenderPass::ShadowPass:
+            mOpenGLRenderer.BindPipeline ( mInPointShadowPass ? mPointShadowDepthPipeline : mShadowDepthPipeline );
             BindShadowPassState();
             break;
         case RenderPass::DepthPrePass:
@@ -584,8 +584,8 @@ namespace AeonGames
         // Shading pass: upload the per-instance bindless material indices the
         // fragment shader reads through the flat varying (parallel to the matrices).
         if ( aRenderPass != RenderPass::ShadowPass && aRenderPass != RenderPass::DepthPrePass )
-    {
-        mOpenGLRenderer.BindMaterialStorageBuffer();
+        {
+            mOpenGLRenderer.BindMaterialStorageBuffer();
             mInstanceMaterials.clear();
             mInstanceMaterials.reserve ( aMaterials.size() );
             for ( const Material * material : aMaterials )
@@ -608,8 +608,8 @@ namespace AeonGames
         uint32_t instance_base = 0;
         size_t i = 0;
         while ( i < aMeshes.size() )
-    {
-        const Mesh* mesh = aMeshes[i];
+        {
+            const Mesh* mesh = aMeshes[i];
             uint32_t run = 1;
             while ( i + run < aMeshes.size() && aMeshes[i + run] == mesh )
             {
@@ -654,7 +654,7 @@ namespace AeonGames
         }
         if ( !mCullLoaded )
         {
-            mCullPipeline.LoadFromFile ( "shaders/cull" );
+            mCullPipeline.LoadBuiltin ( BuiltinProgram::VISIBILITY_CULL );
             mCullLoaded = true;
         }
         const uint32_t count = static_cast<uint32_t> ( aInstances.size() );
@@ -757,8 +757,8 @@ namespace AeonGames
         // pipeline in BeginRender. Bound by name-CRC; BindStorageBuffer silently
         // skips pipelines that don't declare these blocks.
         if ( mFrameLightGrid.GetMemoryPoolBuffer() != nullptr )
-    {
-        mOpenGLRenderer.BindStorageBuffer ( Mesh::BindingLocations::LIGHT_GRID, mFrameLightGrid );
+        {
+            mOpenGLRenderer.BindStorageBuffer ( Mesh::BindingLocations::LIGHT_GRID, mFrameLightGrid );
             mOpenGLRenderer.BindStorageBuffer ( Mesh::BindingLocations::LIGHT_INDEX_LIST, mFrameLightIndexList );
         }
         // Directional / spot / point shadow params + depth textures. Pipelines
@@ -780,8 +780,8 @@ namespace AeonGames
         mOpenGLRenderer.SetMatrices ( mMatrices );
         mOpenGLRenderer.SetClusterParams ( mClusterParams );
         if ( mFrameClusterActive.GetMemoryPoolBuffer() != nullptr )
-    {
-        mOpenGLRenderer.BindStorageBuffer ( Mesh::BindingLocations::CLUSTER_ACTIVE, mFrameClusterActive );
+        {
+            mOpenGLRenderer.BindStorageBuffer ( Mesh::BindingLocations::CLUSTER_ACTIVE, mFrameClusterActive );
         }
         // OpenGLRenderer::BindPipeline applies the depth pipeline's colour-write
         // mask on every bind (all channels, since the pipeline declares no blend
@@ -789,8 +789,8 @@ namespace AeonGames
         // BeginRender. Re-assert it here -- after the pipeline bind -- so the
         // pre-pass keeps skipping its throwaway G-buffer colour writes.
         if ( PrePassMaskColor() )
-    {
-        glColorMask ( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
+        {
+            glColorMask ( GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE );
         }
     }
 
@@ -800,8 +800,8 @@ namespace AeonGames
         // through a scratch UBO bound at the same ShadowParams slot the depth
         // vertex shader reads; the directional pass uses the real buffer.
         mOpenGLRenderer.SetShadowParams ( mInPointShadowPass ? mPointShadowDepthScratch
-        : mInSpotShadowPass ? mSpotShadowDepthScratch
-        : mShadowParams );
+                                          : mInSpotShadowPass ? mSpotShadowDepthScratch
+                                          : mShadowParams );
     }
 
     void OpenGLWindow::BindObjectMatrices ( std::span<const Matrix4x4> aMatrices ) const
@@ -850,7 +850,7 @@ namespace AeonGames
             // the scene's draw pipelines during the depth pre-pass.
             if ( !mClusterMarkLoaded )
             {
-                mClusterMarkPipeline.LoadFromFile ( "shaders/cluster_mark" );
+                mClusterMarkPipeline.LoadBuiltin ( BuiltinProgram::DEPTH_PREPASS );
                 mClusterMarkLoaded = true;
             }
             // Stage 0: build the cluster AABBs, reset the index allocator and
@@ -979,7 +979,7 @@ namespace AeonGames
         // the scene's draw pipelines during the shadow pass.
         if ( !mShadowDepthLoaded )
         {
-            mShadowDepthPipeline.LoadFromFile ( "shaders/shadow_depth" );
+            mShadowDepthPipeline.LoadBuiltin ( BuiltinProgram::SHADOW );
             mShadowDepthLoaded = true;
         }
         // Upload the light's world-space view-projection and mark shadowing
@@ -1139,7 +1139,7 @@ namespace AeonGames
         // Compile the skybox pipeline the first time a scene provides an env.
         if ( !mSkyboxLoaded )
         {
-            mSkyboxPipeline.LoadFromFile ( "shaders/skybox" );
+            mSkyboxPipeline.LoadBuiltin ( BuiltinProgram::SKYBOX );
             mSkyboxLoaded = true;
         }
         // Resample the equirect HDR into a cube map (uniform angular resolution,
@@ -1214,7 +1214,7 @@ namespace AeonGames
         // directional pass) that substitutes the scene's draw pipelines.
         if ( !mShadowDepthLoaded )
         {
-            mShadowDepthPipeline.LoadFromFile ( "shaders/shadow_depth" );
+            mShadowDepthPipeline.LoadBuiltin ( BuiltinProgram::SHADOW );
             mShadowDepthLoaded = true;
         }
         // Write this caster's matrix into the depth scratch UBO the depth-only
@@ -1319,7 +1319,7 @@ namespace AeonGames
         const RendererSettings& settings = mOpenGLRenderer.GetSettings();
         if ( !mPointShadowDepthLoaded )
         {
-            mPointShadowDepthPipeline.LoadFromFile ( "shaders/point_shadow_depth" );
+            mPointShadowDepthPipeline.LoadBuiltin ( BuiltinProgram::POINT_SHADOW );
             mPointShadowDepthLoaded = true;
         }
         // One draw renders all six cube faces: the geometry shader reads the six
@@ -1489,7 +1489,7 @@ namespace AeonGames
         }
         if ( !mHiZBuildLoaded )
         {
-            mHiZBuildPipeline.LoadFromFile ( "shaders/hiz_build" );
+            mHiZBuildPipeline.LoadBuiltin ( BuiltinProgram::HIZ );
             mHiZBuildLoaded = true;
         }
         // Make the depth pre-pass's depth writes visible to the reducer's fetch.
@@ -1580,9 +1580,9 @@ namespace AeonGames
         mOpenGLRenderer.SetMatrices ( mMatrices );
         mOpenGLRenderer.SetLights ( mLights );
         mOpenGLRenderer.SetClusterParams ( mClusterParams );
-for ( const StorageBufferBinding& storage_buffer : aStorageBuffers )
-    {
-        if ( storage_buffer.mBuffer != nullptr )
+        for ( const StorageBufferBinding& storage_buffer : aStorageBuffers )
+        {
+            if ( storage_buffer.mBuffer != nullptr )
             {
                 mOpenGLRenderer.BindStorageBuffer ( storage_buffer.mBinding, *storage_buffer.mBuffer );
             }
@@ -1710,7 +1710,7 @@ for ( const StorageBufferBinding& storage_buffer : aStorageBuffers )
         OPENGL_CHECK_ERROR_NO_THROW;
         if ( !mTonemapLoaded )
         {
-            mTonemapPipeline.LoadFromFile ( "shaders/tonemap" );
+            mTonemapPipeline.LoadBuiltin ( BuiltinProgram::TONEMAP );
             mTonemapLoaded = true;
         }
         if ( mFullscreenVAO == 0 )

@@ -170,9 +170,9 @@ shared shader ABI, and reflect + bind it in **all three** backends.
 
 ## 5. Shaders and per-renderer variants
 
-Shader sources live in [../../assets/shadercode](../../assets/shadercode) and are packed into
-`game/shaders/*.txt` / `*.pln` by the `shader-pipelines` target; those outputs are generated and never
-hand-edited. See
+The `shader-pipelines` target cooks sources from [../../assets/shadercode](../../assets/shadercode)
+into individual stages under `game/shaders/builtin/` and `game/shaders/surfaces/`. It still generates
+legacy `.txt` and `.pln` files for unmigrated consumers. None of these outputs are hand-edited. See
 [.github/instructions/shaders.instructions.md](../../.github/instructions/shaders.instructions.md).
 
 A backend resolves source per stage with its own name:
@@ -185,18 +185,15 @@ for ( uint32_t i = 0; i < aPipeline.GetComputeStageCount ( GetName() ); ++i )
 }
 ```
 
-A stage may carry per-renderer variants: a renderer-specific entry overrides the default and an
-**empty** entry disables the stage for that renderer. The `PIPELINES` entry format in
-[assets/shadercode/CMakeLists.txt](../../assets/shadercode/CMakeLists.txt) expresses both —
-`point_shadow_depth` uses a multiview vertex shader with no geometry stage on Vulkan/Metal and a
-geometry shader on OpenGL:
+`Pipeline::LoadBuiltin` assembles the stock frame passes from individual stages and their Metal
+reflection. For point shadows, Vulkan and Metal use the multiview vertex source and no geometry
+stage, while OpenGL uses the regular vertex and geometry stages. The lighting program orders
+cluster build (`lighting.0.comp`) before light culling (`lighting.1.comp`).
 
-```cmake
-"point_shadow_depth|vert=point_shadow_depth.vert|geom=point_shadow_depth.geom|frag=point_shadow_depth.frag|Vulkan,Metal:vert=point_shadow_depth_mv.vert|Vulkan,Metal:geom"
-```
-
-Compute stages are **ordered**; index 0 is dispatched first (`lighting.0.comp` builds the clusters,
-`lighting.1.comp` culls the lights).
+Scenes opt into those lighting passes with `lighting_enabled: true`. Without the setting, a
+scene stays unlit unless it carries a legacy `lighting_pipeline` reference; that reference is
+migrated to the built-in lighting setting, not loaded as a pipeline. An explicit setting takes
+precedence over an old reference.
 
 ### Stock PBR surface contract
 

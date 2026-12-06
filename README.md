@@ -421,8 +421,9 @@ Renderer names are exactly `OpenGL`, `Vulkan`, and `Metal` where built. Use `-f`
 
 ## 🔄 Generated Shaders and Blender Assets
 
-Sources under [assets/shadercode](assets/shadercode) generate material shader stages under
-`game/shaders/surfaces/` and legacy `.txt`/`.pln` pipelines under `game/shaders/`:
+Sources under [assets/shadercode](assets/shadercode) generate individual stages under
+`game/shaders/builtin/` and `game/shaders/surfaces/`, plus legacy `.txt`/`.pln` pipelines for
+unmigrated consumers:
 
 ```bash
 cmake --build build --target shader-pipelines

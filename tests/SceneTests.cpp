@@ -825,6 +825,25 @@ namespace AeonGames
         EXPECT_EQ ( scene.Serialize(), serialized );
     }
 
+    TEST_F ( SceneTest, MigratesLightingReferenceToExplicitSetting )
+    {
+        Scene scene;
+        EXPECT_FALSE ( scene.IsLightingEnabled() );
+        scene.Deserialize ( "AEONSCN\nlighting_pipeline { path: \"shaders/lighting\" }\n" );
+        EXPECT_TRUE ( scene.IsLightingEnabled() );
+        const auto serialized = scene.Serialize ( false );
+        EXPECT_NE ( serialized.find ( "lighting_enabled: true" ), std::string::npos );
+        EXPECT_EQ ( serialized.find ( "lighting_pipeline" ), std::string::npos );
+        scene.Deserialize ( serialized );
+        EXPECT_TRUE ( scene.IsLightingEnabled() );
+
+        scene.Deserialize ( "AEONSCN\nlighting_pipeline { path: \"shaders/lighting\" }\nlighting_enabled: false\n" );
+        EXPECT_FALSE ( scene.IsLightingEnabled() );
+        scene.SetLightingEnabled ( true );
+        scene.Deserialize ( "AEONSCN\nname: \"unlit\"\n" );
+        EXPECT_FALSE ( scene.IsLightingEnabled() );
+    }
+
     /** What the Blender scene exporter emits for an empty parented to a mesh:
         a marker node nested under its parent, addressable by name. */
     TEST_F ( SceneTest, DeserializesANestedMarkerNode )
