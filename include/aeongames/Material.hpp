@@ -18,6 +18,7 @@ limitations under the License.
 #include <string>
 #include <vector>
 #include <memory>
+#include <string_view>
 #include <variant>
 #include <initializer_list>
 #include "aeongames/Platform.hpp"
@@ -105,6 +106,8 @@ namespace AeonGames
         DLL void LoadFromMemory ( const void* aBuffer, size_t aBufferSize ) final;
         /** @brief Unload material data and release resources. */
         DLL void Unload() final;
+        /** @brief Get the explicitly selected cooked surface shader name, or an empty view if unspecified. */
+        DLL std::string_view GetSurfaceShader() const;
         ///@}
         ///@name Property and Sampler Setters
         ///@{
@@ -167,6 +170,7 @@ namespace AeonGames
         std::vector<UniformVariable> mVariables{};
         std::vector<SamplerKeyValue> mSamplers{};
         std::vector<uint8_t> mUniformBuffer{};
+        std::string mSurfaceShader{};
     };
     /** @brief Get the byte size of a uniform value.
      *  @param aValue The uniform value variant.

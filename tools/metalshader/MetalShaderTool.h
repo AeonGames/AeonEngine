@@ -21,7 +21,7 @@ limitations under the License.
 
 namespace AeonGames
 {
-    /** @brief Enrich an AEONPLN text pipeline with Metal MSL and reflection. */
+    /** @brief Compile Metal MSL and reflection for raw stages or legacy text pipelines. */
     class MetalShaderTool
     {
     public:
@@ -31,7 +31,9 @@ namespace AeonGames
         void ProcessArguments ( int aArgumentCount, char** aArguments );
         std::filesystem::path mInput;
         std::filesystem::path mOutput;
+        std::filesystem::path mInterfaceOutput;
         std::filesystem::path mWorkDirectory;
+        std::string mStandaloneStage;
         std::string mGlslang;
         std::string mSpirvCross;
         std::string mMetalCompiler;

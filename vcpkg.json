@@ -1,6 +1,9 @@
 {
   "dependencies": [
-    "glslang",
+    {
+      "name": "glslang",
+      "features": ["tools"]
+    },
     "gtest",
     "libogg",
     "libpng",

@@ -13,9 +13,88 @@
 # To regenerate the pipeline .txt files, build the `shader-pipelines`
 # target (e.g. `make shader-pipelines`).
 
+set(SHADER_SOURCE_DIR   ${CMAKE_CURRENT_SOURCE_DIR})
+set(PIPELINE_OUTPUT_DIR ${CMAKE_SOURCE_DIR}/game/shaders)
+set(SURFACE_OUTPUT_DIR  ${PIPELINE_OUTPUT_DIR}/surfaces)
+
+find_program(GLSLANG_VALIDATOR_EXECUTABLE NAMES glslangValidator glslang
+             HINTS "$ENV{VULKAN_SDK}/Bin" "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/glslang"
+             REQUIRED)
+
+set(surface_vertex "${SHADER_SOURCE_DIR}/static_mesh.vert")
+set(vertex_artifact "${SURFACE_OUTPUT_DIR}/mesh.vert")
+add_custom_command(
+    OUTPUT "${vertex_artifact}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SURFACE_OUTPUT_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${surface_vertex}" "${vertex_artifact}"
+    DEPENDS "${surface_vertex}"
+    VERBATIM
+)
+set(SURFACE_ARTIFACTS "${vertex_artifact}")
+
+if(BUILD_METAL_RENDERER)
+    function(add_metal_surface_stage source stage)
+        get_filename_component(name "${source}" NAME)
+        set(msl "${source}.metal")
+        set(interface "${source}.interface")
+        add_custom_command(
+            OUTPUT "${msl}" "${interface}"
+            COMMAND $<TARGET_FILE:metal-shader-tool>
+                    --stage "${stage}" --input "${source}" --output "${msl}" --interface "${interface}"
+                    --work-dir "${CMAKE_CURRENT_BINARY_DIR}/surface-metal/${name}"
+                    --glslang "${GLSLANG_VALIDATOR_EXECUTABLE}"
+                    --spirv-cross "${SPIRV_CROSS_EXECUTABLE}"
+                    --metal-compiler "${METAL_COMPILER_EXECUTABLE}"
+                    --sdk-root "${METAL_SDK_ROOT}"
+            DEPENDS metal-shader-tool "${source}"
+            COMMENT "Compiling Metal surface stage ${name}"
+            VERBATIM
+        )
+        set(SURFACE_ARTIFACTS ${SURFACE_ARTIFACTS} "${msl}" "${interface}" PARENT_SCOPE)
+    endfunction()
+
+    add_metal_surface_stage("${vertex_artifact}" vert)
+endif()
+
+function(add_surface_shader name)
+    if(NOT name MATCHES "^[a-z][a-z0-9_]*$")
+        message(FATAL_ERROR "Invalid surface shader name '${name}'")
+    endif()
+    set(template "${SHADER_SOURCE_DIR}/clustered_lit.frag")
+    set(stock "${SHADER_SOURCE_DIR}/pbr_surface.glsl")
+    set(hook "")
+    if(ARGC EQUAL 2)
+        set(hook "${SHADER_SOURCE_DIR}/${ARGV1}")
+    endif()
+    set(fragment "${SURFACE_OUTPUT_DIR}/${name}.frag")
+    add_custom_command(
+        OUTPUT "${fragment}"
+        COMMAND ${CMAKE_COMMAND}
+                "-DTEMPLATE=${template}" "-DSTOCK=${stock}" "-DHOOK=${hook}"
+                "-DVERTEX=${surface_vertex}" "-DOUTPUT=${fragment}"
+                "-DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/surfaces/${name}"
+                "-DVALIDATOR=${GLSLANG_VALIDATOR_EXECUTABLE}"
+                "-DVALIDATE_OPENGL=${BUILD_OPENGL_RENDERER}"
+                "-DVALIDATE_VULKAN=${BUILD_VULKAN_RENDERER}"
+                "-DVALIDATE_METAL=${BUILD_METAL_RENDERER}"
+                -P "${SHADER_SOURCE_DIR}/ComposeSurface.cmake"
+        DEPENDS "${SHADER_SOURCE_DIR}/ComposeSurface.cmake"
+                "${template}" "${stock}" "${hook}" "${vertex_artifact}" "${GLSLANG_VALIDATOR_EXECUTABLE}"
+        COMMENT "Composing and validating surface shader ${name}"
+        VERBATIM
+    )
+    list(APPEND SURFACE_ARTIFACTS "${fragment}")
+    if(BUILD_METAL_RENDERER)
+        add_metal_surface_stage("${fragment}" frag)
+    endif()
+    set(SURFACE_ARTIFACTS ${SURFACE_ARTIFACTS} PARENT_SCOPE)
+endfunction()
+
+add_surface_shader(pbr)
+add_surface_shader(striped_paint striped_paint.glsl)
+
 set(PIPELINES
-#    "clustered_phong_skinned|vert=skinned_mesh.vert|frag=clustered_phong.frag"
-    "clustered_phong|vert=static_mesh.vert|frag=clustered_phong.frag"
+    "clustered_phong|vert=static_mesh.vert|frag=${SURFACE_OUTPUT_DIR}/pbr.frag"
     "bindless_unlit|vert=static_mesh.vert|frag=bindless_unlit.frag"
     "cluster_build|comp=cluster_build.comp"
     "light_cull|comp=light_cull.comp"
@@ -41,9 +120,6 @@ set(PIPELINES
     "noop_compute|comp=noop_compute.comp"
 )
 
-set(SHADER_SOURCE_DIR   ${CMAKE_CURRENT_SOURCE_DIR})
-set(PIPELINE_OUTPUT_DIR ${CMAKE_SOURCE_DIR}/game/shaders)
-
 set(GENERATED_PIPELINES)
 foreach(entry IN LISTS PIPELINES)
     string(REPLACE "|" ";" parts "${entry}")
@@ -65,7 +141,10 @@ foreach(entry IN LISTS PIPELINES)
             list(APPEND stage_args --topology ${CMAKE_MATCH_1})
         elseif(pair MATCHES "^([^=]+)=(.+)$")
             set(lhs "${CMAKE_MATCH_1}")
-            set(file_path "${SHADER_SOURCE_DIR}/${CMAKE_MATCH_2}")
+            set(file_path "${CMAKE_MATCH_2}")
+            if(NOT IS_ABSOLUTE "${file_path}")
+                set(file_path "${SHADER_SOURCE_DIR}/${file_path}")
+            endif()
             if(lhs MATCHES "^([^:]+):([A-Za-z]+)$")
                 list(APPEND stage_args --variant ${CMAKE_MATCH_2} ${CMAKE_MATCH_1} ${file_path})
             else()
@@ -153,7 +232,7 @@ endforeach()
 # runtime-only ones with no .pln) and the .pln binaries. Building it on a fresh
 # checkout brings the whole game/shaders/ tree up to date.
 add_custom_target(shader-pipelines
-    DEPENDS ${GENERATED_PIPELINES} ${PIPELINE_BINARIES}
-    SOURCES ${GENERATED_PIPELINES}
-    COMMENT "Generating shader pipeline .txt and .pln files"
+    DEPENDS ${GENERATED_PIPELINES} ${PIPELINE_BINARIES} ${SURFACE_ARTIFACTS}
+    SOURCES ${GENERATED_PIPELINES} ${SURFACE_ARTIFACTS}
+    COMMENT "Generating shader stages and legacy pipeline files"
 )

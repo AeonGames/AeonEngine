@@ -34,17 +34,24 @@ namespace AeonGames
     Material::~Material()
         = default;
 
-    Material::Material ( const Material& aMaterial ) : mVariables{aMaterial.mVariables}, mSamplers{aMaterial.mSamplers} {}
+    Material::Material ( const Material& aMaterial ) :
+        mVariables{aMaterial.mVariables}, mSamplers{aMaterial.mSamplers}, mSurfaceShader{aMaterial.mSurfaceShader} {}
     Material& Material::operator= ( const Material& aMaterial )
     {
         mVariables = aMaterial.mVariables;
         mSamplers = aMaterial.mSamplers;
+        mSurfaceShader = aMaterial.mSurfaceShader;
         return *this;
     }
 
     const std::vector<uint8_t>& Material::GetUniformBuffer() const
     {
         return mUniformBuffer;
+    }
+
+    std::string_view Material::GetSurfaceShader() const
+    {
+        return mSurfaceShader;
     }
 
     size_t Material::LoadVariables ( const MaterialMsg& aMaterialMsg )
@@ -213,6 +220,21 @@ namespace AeonGames
 
     void Material::LoadFromPBMsg ( const MaterialMsg& aMaterialMsg )
     {
+        const std::string& surface = aMaterialMsg.surface_shader();
+        const auto is_lowercase = [] ( char aChar )
+        {
+            return aChar >= 'a' && aChar <= 'z';
+        };
+        if ( aMaterialMsg.has_surface_shader() &&
+             ( surface.empty() || !is_lowercase ( surface.front() ) ||
+               !std::all_of ( surface.begin() + 1, surface.end(), [&is_lowercase] ( char aChar )
+    {
+        return is_lowercase ( aChar ) || ( aChar >= '0' && aChar <= '9' ) || aChar == '_';
+        } ) ) )
+        {
+            throw std::runtime_error ( "Invalid material surface shader name: '" + surface + "'" );
+        }
+        mSurfaceShader = surface;
         size_t size = LoadVariables ( aMaterialMsg );
         if ( size )
         {
@@ -305,5 +327,6 @@ namespace AeonGames
         mVariables.clear();
         mSamplers.clear();
         mUniformBuffer.clear();
+        mSurfaceShader.clear();
     }
 }

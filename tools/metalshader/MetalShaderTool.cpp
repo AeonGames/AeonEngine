@@ -157,6 +157,10 @@ namespace AeonGames
                 throw std::runtime_error ( "failed to create " + aPath.string() );
             }
             stream.write ( aContents.data(), static_cast<std::streamsize> ( aContents.size() ) );
+            if ( !stream )
+            {
+                throw std::runtime_error ( "failed to write " + aPath.string() );
+            }
         }
 
         void Run ( const std::vector<std::string>& aArguments )
@@ -371,6 +375,8 @@ namespace AeonGames
             const std::string value{aArguments[++i]};
             if ( option == "--input" ) mInput = value;
             else if ( option == "--output" ) mOutput = value;
+            else if ( option == "--interface" ) mInterfaceOutput = value;
+            else if ( option == "--stage" ) mStandaloneStage = value;
             else if ( option == "--work-dir" ) mWorkDirectory = value;
             else if ( option == "--glslang" ) mGlslang = value;
             else if ( option == "--spirv-cross" ) mSpirvCross = value;
@@ -383,19 +389,20 @@ namespace AeonGames
         {
             throw std::runtime_error ( "required options: --input --output --work-dir --glslang --spirv-cross --metal-compiler --sdk-root" );
         }
+        if ( mStandaloneStage.empty() != mInterfaceOutput.empty() ||
+             ( !mStandaloneStage.empty() && mStandaloneStage != "vert" && mStandaloneStage != "frag" ) )
+        {
+            throw std::runtime_error ( "standalone stages require --stage vert|frag and --interface <output>" );
+        }
     }
 
     int MetalShaderTool::operator() ( int aArgumentCount, char** aArguments )
     {
         ProcessArguments ( aArgumentCount, aArguments );
         std::filesystem::create_directories ( mWorkDirectory );
-        PipelineMsg pipeline;
-        ReadPipeline ( mInput, pipeline );
-        PipelineMsg_ShaderInterfaces& interfaces = ( *pipeline.mutable_shader_interface() ) ["Metal"];
-        interfaces.clear_stage();
 
         auto compile = [&] ( const std::string & aSource, const StageDescription & aStage,
-                             uint32_t aComputeIndex ) -> std::string
+                             uint32_t aComputeIndex, PipelineMsg_ShaderInterface & aInterface ) -> std::string
         {
             const std::string suffix = std::string {aStage.glslang_name} + std::to_string ( aComputeIndex );
             const std::filesystem::path source_path = mWorkDirectory / ( suffix + ".glsl" );
@@ -416,9 +423,9 @@ namespace AeonGames
             std::vector<std::string> cross_arguments
             {
                 mSpirvCross, spirv_path.string(), "--msl", "--msl-version", "30000",
-                "--msl-argument-buffers", "--msl-argument-buffer-tier", "2",
-                "--rename-entry-point", "main", entry_name, aStage.glslang_name,
-                "--output", msl_path.string()
+                                       "--msl-argument-buffers", "--msl-argument-buffer-tier", "2",
+                                       "--rename-entry-point", "main", entry_name, aStage.glslang_name,
+                                       "--output", msl_path.string()
             };
             if ( aSource.find ( "global_textures[]" ) != std::string::npos )
             {
@@ -434,14 +441,33 @@ namespace AeonGames
             Run ( cross_arguments );
             Run ( {mMetalCompiler, "-isysroot", mSdkRoot, "-std=metal3.0", "-c",
                    msl_path.string(), "-o", air_path.string() } );
-            PipelineMsg_ShaderInterface* shader_interface = interfaces.add_stage();
-            shader_interface->set_stage ( aStage.stage );
-            shader_interface->set_compute_stage_index ( aComputeIndex );
-            shader_interface->set_entry_point ( entry_name );
-            PopulateReflection ( reflection_path, shader_interface );
-            AssignMetalArgumentBindings ( shader_interface );
+            aInterface.set_stage ( aStage.stage );
+            aInterface.set_compute_stage_index ( aComputeIndex );
+            aInterface.set_entry_point ( entry_name );
+            PopulateReflection ( reflection_path, &aInterface );
+            AssignMetalArgumentBindings ( &aInterface );
             return ReadFile ( msl_path );
         };
+
+        if ( !mStandaloneStage.empty() )
+        {
+            const StageDescription& stage = kStages[mStandaloneStage == "vert" ? 0 : 1];
+            PipelineMsg_ShaderInterface interface;
+            const std::string source = compile ( ReadFile ( mInput ), stage, 0, interface );
+            std::string metadata;
+            if ( !interface.SerializeToString ( &metadata ) )
+            {
+                throw std::runtime_error ( "failed to serialize Metal stage interface: " + mInterfaceOutput.string() );
+            }
+            WriteFile ( mOutput, source );
+            WriteFile ( mInterfaceOutput, metadata );
+            return 0;
+        }
+
+        PipelineMsg pipeline;
+        ReadPipeline ( mInput, pipeline );
+        PipelineMsg_ShaderInterfaces& interfaces = ( *pipeline.mutable_shader_interface() ) ["Metal"];
+        interfaces.clear_stage();
 
         auto process_graphics = [&] ( auto * aVariants, const StageDescription & aStage )
         {
@@ -453,7 +479,7 @@ namespace AeonGames
             const std::string source = *resolved;
             RemoveRendererFromSelectors ( aVariants, "Metal" );
             ( *aVariants ) ["Metal"] = source.empty() ? std::string{} :
-                                       compile ( source, aStage, 0 );
+                                       compile ( source, aStage, 0, *interfaces.add_stage() );
         };
         process_graphics ( pipeline.mutable_vert(), kStages[0] );
         process_graphics ( pipeline.mutable_frag(), kStages[1] );
@@ -470,7 +496,7 @@ namespace AeonGames
             metal_compute.clear_stage();
             for ( uint32_t i = 0; i < sources.size(); ++i )
             {
-                metal_compute.add_stage ( compile ( sources[i], kStages[2], i ) );
+                metal_compute.add_stage ( compile ( sources[i], kStages[2], i, *interfaces.add_stage() ) );
             }
         }
         WritePipeline ( mOutput, pipeline );

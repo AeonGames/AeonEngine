@@ -421,14 +421,16 @@ Renderer names are exactly `OpenGL`, `Vulkan`, and `Metal` where built. Use `-f`
 
 ## 🔄 Generated Shaders and Blender Assets
 
-Sources under [assets/shadercode](assets/shadercode) generate `game/shaders/*.txt` and `.pln` files:
+Sources under [assets/shadercode](assets/shadercode) generate material shader stages under
+`game/shaders/surfaces/` and legacy `.txt`/`.pln` pipelines under `game/shaders/`:
 
 ```bash
 cmake --build build --target shader-pipelines
 ```
 
-When Metal is enabled, this target also runs `metal-shader-tool`; it requires `glslangValidator`,
-`spirv-cross`, the macOS SDK, and Apple's downloaded Metal compiler.
+Material surface stages are validated by `glslangValidator` (or `glslang`). When Metal is enabled,
+this target also runs `metal-shader-tool`, which requires `spirv-cross`, the macOS SDK, and Apple's
+downloaded Metal compiler.
 
 Blender assets are opt-in because cooking can be expensive. CMake exposes `aerin`, `backdrop`,
 `polesign`, and `sponza` targets when Blender is available:

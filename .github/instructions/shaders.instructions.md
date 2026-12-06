@@ -5,8 +5,8 @@ applyTo: "assets/shadercode/**"
 
 # AeonEngine shader authoring
 
-Sources here are the **only** hand-edited shader files. `game/shaders/*.txt` and `*.pln` are
-generated artifacts (gitignored, absent on a fresh checkout) — never edit them.
+Sources here are the **only** hand-edited shader files. `game/shaders/` contains generated stages
+and legacy pipelines (gitignored, absent on a fresh checkout) — never edit them.
 
 ## Workflow
 
@@ -21,6 +21,12 @@ generated artifacts (gitignored, absent on a fresh checkout) — never edit them
 4. Verify every built backend: `game -r OpenGL …`, `game -r Vulkan …`, and on Apple Silicon
   `game -r Metal …`. Run Metal-focused tests with `MTL_DEBUG_LAYER=1` and
   `MTL_SHADER_VALIDATION=1`.
+
+For an opaque material surface instead of a full pass, define `evaluate_surface` in a `.glsl`
+hook and register it with `add_surface_shader(name hook.glsl)` in
+[CMakeLists.txt](../../assets/shadercode/CMakeLists.txt). See
+[striped_paint.glsl](../../assets/shadercode/striped_paint.glsl) and the
+[surface contract](../../engine/renderers/README.md#stock-pbr-surface-contract).
 
 ## Shared backend source
 
@@ -40,7 +46,7 @@ uniform Matrices { mat4 ProjectionMatrix; mat4 ViewMatrix; };
 - Vulkan and Metal author resources using `set` + `binding`; OpenGL uses a **flat global binding
   number** per resource class. The OpenGL binding is *not* the Vulkan set index — check the existing
   assignments in [static_mesh.vert](../../assets/shadercode/static_mesh.vert) and
-  [clustered_phong.frag](../../assets/shadercode/clustered_phong.frag) before claiming a slot, and
+  [clustered_lit.frag](../../assets/shadercode/clustered_lit.frag) before claiming a slot, and
   keep every applicable renderer in sync.
 - On Metal, the descriptor set becomes the MSL argument-buffer index. SPIRV-Cross may compact the
   resources inside that set, so generated Metal `ShaderInterface.resource.binding` values are the
@@ -54,7 +60,7 @@ uniform Matrices { mat4 ProjectionMatrix; mat4 ViewMatrix; };
   impose the same practical ceiling even though AeonEngine's native Vulkan layout array supports
   up to 16. Keep set indices dense and low. When a pipeline needs more engine resources, **pack**
   several into one set under different `binding` numbers; the engine identifies a packed set by
-  its **binding 0** and binds the whole set at once (see sets 0 and 1 of `clustered_phong.frag`,
+  its **binding 0** and binds the whole set at once (see sets 0 and 1 of `clustered_lit.frag`,
   bound by `VulkanWindow::BindShadingPassSets`). Packing also needs a matching aggregate descriptor
   set in `VulkanWindow::InitializePackedShadingSets`, so it is not a shader-only change.
 - Backend-specific access goes behind a macro (`MODEL_MATRIX`, `MAT_REC`, `MAT_TEX(i)`) so `main()`

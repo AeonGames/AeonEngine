@@ -363,7 +363,7 @@ has to run outside one.
    compaction leaves unwritten are zeroed up front, so the surplus commands are
    inert.
 
-`clustered_phong.frag` reconstructs its cluster from `gl_FragCoord`, looks up its
+The `clustered_lit.frag` template reconstructs its cluster from `gl_FragCoord`, looks up its
 `LightGrid` cell, iterates just that cell's slice of `LightIndexList`, and
 accumulates PBR lighting with the shadow maps. It writes three attachments: linear
 HDR colour, plus a G‑buffer of **view normal + roughness** and the pre‑integrated
@@ -407,7 +407,7 @@ flowchart TB
         LC["Stages 1..N: light cull<br/>lights vs every AABB<br/>writes LightGrid (offset,count) + LightIndexList"]
     end
 
-    SHADE["clustered_phong.frag<br/>cluster from gl_FragCoord + depth<br/>read LightGrid, walk LightIndexList slice"]
+    SHADE["clustered_lit.frag<br/>cluster from gl_FragCoord + depth<br/>read LightGrid, walk LightIndexList slice"]
 
     GRID --> CP
     CP --> CB --> MARK --> LC --> SHADE
@@ -587,7 +587,7 @@ From [assets/shadercode/](../../../assets/shadercode/):
 | `cluster_mark_comp.comp` | Experimental OpenGL depth-derived active-cluster mark; generated but not dispatched. |
 | `hiz_build.comp` | Max‑reduce the pre‑pass depth into the Hi‑Z pyramid. |
 | `cull.comp` | GPU frustum + Hi‑Z occlusion cull → indirect commands. |
-| `clustered_phong.frag`, `static_mesh.vert`, `skinned_mesh.vert`, `simple_phong.*` | Forward shading. |
+| `clustered_lit.frag`, `pbr_surface.glsl`, `static_mesh.vert`, `skinned_mesh.vert`, `simple_phong.*` | Forward shading. |
 | `skinning.comp` | Compute skinning. |
 | `shadow_depth.*`, `point_shadow_depth.*`, `point_shadow_depth_mv.vert` | Shadow depth (incl. multiview point). |
 | `skybox.*` | Environment skybox (cube map). |

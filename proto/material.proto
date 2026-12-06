@@ -22,4 +22,5 @@ message MaterialMsg
 {
 	repeated UniformVariableMsg property = 1;
 	repeated SamplerMsg sampler = 2;
+	optional string surface_shader = 3;
 }

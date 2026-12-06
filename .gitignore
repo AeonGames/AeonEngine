@@ -69,6 +69,7 @@ game/config
 # diffuse_vertex_color.txt are hand-authored pre-migration and stay committed;
 # the binary .pln are covered by *.pln above.)
 game/shaders/*.txt
+game/shaders/surfaces/
 game/**/*.png
 # Environment maps are cooked into the game tree from the source under assets/.
 game/**/*.hdr

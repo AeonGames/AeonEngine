@@ -1,0 +1,14 @@
+AEONMTL
+surface_shader: "striped_paint"
+property {
+  name: "BaseColorFactor"
+  vector4 { x: 0.85 y: 0.35 z: 0.05 w: 1.0 }
+}
+property {
+  name: "MetallicFactor"
+  scalar_float: 0.15
+}
+property {
+  name: "RoughnessFactor"
+  scalar_float: 0.25
+}

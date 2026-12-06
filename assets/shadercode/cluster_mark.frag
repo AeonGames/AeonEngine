@@ -48,7 +48,7 @@ layout(location = 1) out vec4 GNormalRough;
 layout(location = 2) out vec4 GSpecWeight;
 
 // Map a view-space fragment to its cluster index, matching the tiling used by
-// the cluster-build compute stage and clustered_phong.frag exactly.
+// the cluster-build compute stage and clustered_lit.frag exactly.
 uint fragment_cluster_index()
 {
       vec4 clip = ProjectionMatrix * vec4 ( eyeCoords, 1.0 );

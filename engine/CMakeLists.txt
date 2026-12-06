@@ -162,6 +162,10 @@ set(ENGINE_HEADERS
 
 add_library(AeonEngine SHARED ${ENGINE_HEADERS} ${ENGINE_SOURCES})
 
+if(BUILD_METAL_RENDERER)
+  target_compile_definitions(AeonEngine PRIVATE AEON_HAVE_METAL_SHADERS)
+endif()
+
 if(MSVC)
   set_target_properties(AeonEngine
                         PROPERTIES COMPILE_FLAGS

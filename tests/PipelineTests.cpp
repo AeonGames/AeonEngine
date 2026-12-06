@@ -15,14 +15,73 @@ limitations under the License.
 */
 
 #include <cstdint>
+#include <stdexcept>
 #include "gtest/gtest.h"
 #include "aeongames/CRC.hpp"
+#include "aeongames/Material.hpp"
+#include "aeongames/Model.hpp"
 #include "aeongames/Pipeline.hpp"
 #include "aeongames/ProtoBufClasses.hpp"
+#include "aeongames/ResourceCache.hpp"
+#include "material.pb.h"
+#include "model.pb.h"
 #include "pipeline.pb.h"
 
 namespace AeonGames
 {
+    TEST ( SurfaceShaderTests, SharesCookedPipelineAcrossMaterialInstances )
+    {
+        MaterialMsg paint;
+        paint.set_surface_shader ( "striped_paint" );
+        auto* tint = paint.add_property();
+        tint->set_name ( "BaseColorFactor" );
+        tint->mutable_vector4()->set_x ( 0.75f );
+        const ResourceId second { "Material", "surface-test/second" };
+        auto second_material = std::make_unique<Material>();
+        second_material->LoadFromPBMsg ( paint );
+        StoreResource ( second.GetPath(), UniqueAnyPtr {std::move ( second_material ) } );
+
+        ModelMsg description;
+        description.add_assembly()->mutable_material()->set_path ( "materials/striped_paint.txt" );
+        description.add_assembly()->mutable_material()->set_path ( second.GetPathString() );
+        description.add_assembly()->mutable_pipeline()->set_path ( "shaders/clustered_phong.txt" );
+        description.add_assembly();
+        Model model;
+        model.LoadFromPBMsg ( description );
+        ASSERT_EQ ( model.GetAssemblies().size(), 4u );
+        const auto& assemblies = model.GetAssemblies();
+        const Pipeline* custom = std::get<1> ( assemblies[0] ).Cast<Pipeline>();
+        const Pipeline* stock = std::get<1> ( assemblies[2] ).Cast<Pipeline>();
+        ASSERT_NE ( custom, nullptr );
+        ASSERT_NE ( stock, nullptr );
+        EXPECT_EQ ( custom, std::get<1> ( assemblies[1] ).Cast<Pipeline>() );
+        EXPECT_EQ ( stock, std::get<1> ( assemblies[3] ).Cast<Pipeline>() );
+        EXPECT_EQ ( std::get<1> ( assemblies[2] ).GetPathString(), "shaders/surfaces/pbr.frag" );
+        EXPECT_EQ ( custom->GetBlendState().enabled, PipelineToggle::DISABLED );
+        EXPECT_EQ ( custom->GetShaderCode ( VERT, "OpenGL" ), stock->GetShaderCode ( VERT, "OpenGL" ) );
+        EXPECT_NE ( custom->GetShaderCode ( FRAG, "OpenGL" ), stock->GetShaderCode ( FRAG, "OpenGL" ) );
+        second.Dispose();
+    }
+
+    TEST ( SurfaceShaderTests, RejectsInvalidOrMissingSelection )
+    {
+        MaterialMsg description;
+        description.set_surface_shader ( "../pbr" );
+        Material invalid;
+        EXPECT_THROW ( invalid.LoadFromPBMsg ( description ), std::runtime_error );
+
+        description.set_surface_shader ( "missing_surface_program" );
+        const ResourceId material { "Material", "surface-test/missing" };
+        auto instance = std::make_unique<Material>();
+        instance->LoadFromPBMsg ( description );
+        StoreResource ( material.GetPath(), UniqueAnyPtr {std::move ( instance ) } );
+        ModelMsg model_description;
+        model_description.add_assembly()->mutable_material()->set_path ( material.GetPathString() );
+        Model model;
+        EXPECT_THROW ( model.LoadFromPBMsg ( model_description ), std::runtime_error );
+        material.Dispose();
+    }
+
     TEST ( PipelineTests, LegacyDefaultsPreserveRendererState )
     {
         PipelineMsg message;

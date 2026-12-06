@@ -23,6 +23,7 @@ limitations under the License.
 #include "aeongames/Skeleton.hpp"
 #include "aeongames/Animation.hpp"
 #include "aeongames/Utilities.hpp"
+#include "aeongames/ProtoBufClasses.hpp"
 #include "aeongames/ProtoBufHelpers.hpp"
 #include "aeongames/ProtoBufUtils.hpp"
 #include "aeongames/CRC.hpp"
@@ -35,12 +36,82 @@ limitations under the License.
 #pragma warning( disable : PROTOBUF_WARNINGS )
 #endif
 #include "model.pb.h"
+#include "pipeline.pb.h"
 #ifdef _MSC_VER
 #pragma warning( pop )
 #endif
 
 namespace AeonGames
 {
+    namespace
+    {
+        std::string LoadShaderArtifact ( const std::string& aPath )
+        {
+            const size_t size = GetResourceSize ( aPath );
+            if ( size == 0 )
+            {
+                throw std::runtime_error ( "Missing or empty surface shader artifact: " + aPath );
+            }
+            std::string source ( size, '\0' );
+            LoadResource ( aPath, source.data(), source.size() );
+            return source;
+        }
+
+        ResourceId LoadSurfacePipeline ( std::string_view aName )
+        {
+            const std::string directory = "shaders/surfaces/";
+            const std::string fragment = directory + std::string {aName} + ".frag";
+            const ResourceId id { "Pipeline"_crc32, fragment };
+            if ( id.Cast<Pipeline>() != nullptr )
+            {
+                return id;
+            }
+
+            const std::string vertex = directory + "mesh.vert";
+            PipelineMsg description;
+            ( *description.mutable_vert() ) [""] = LoadShaderArtifact ( vertex );
+            ( *description.mutable_frag() ) [""] = LoadShaderArtifact ( fragment );
+            if ( aName != "pbr" )
+            {
+                auto* blend = description.mutable_blend();
+                blend->set_enabled ( PipelineMsg_Toggle_DISABLED );
+                blend->set_color_write_mask ( PipelineBlendState{}.color_write_mask );
+            }
+#ifdef AEON_HAVE_METAL_SHADERS
+            ( *description.mutable_vert() ) ["Metal"] = LoadShaderArtifact ( vertex + ".metal" );
+            ( *description.mutable_frag() ) ["Metal"] = LoadShaderArtifact ( fragment + ".metal" );
+            auto* interfaces = & ( *description.mutable_shader_interface() ) ["Metal"];
+            const auto load_interface = [&] ( const std::string & aStagePath, PipelineMsg_ShaderInterface_Stage aStage )
+            {
+                const std::string path = aStagePath + ".interface";
+                auto* interface = interfaces->add_stage();
+                if ( !interface->ParseFromString ( LoadShaderArtifact ( path ) ) ||
+                     interface->stage() != aStage || interface->entry_point().empty() )
+                {
+                    throw std::runtime_error ( "Invalid Metal surface shader interface: " + path );
+                }
+            };
+            load_interface ( vertex, PipelineMsg_ShaderInterface_Stage_STAGE_VERTEX );
+            load_interface ( fragment, PipelineMsg_ShaderInterface_Stage_STAGE_FRAGMENT );
+#endif
+            auto pipeline = std::make_unique<Pipeline>();
+            pipeline->LoadFromPBMsg ( description );
+            if ( StoreResource ( id.GetPath(), UniqueAnyPtr {std::move ( pipeline ) } ).Get<Pipeline>() == nullptr )
+            {
+                throw std::runtime_error ( "Surface shader cache key is already in use: " + fragment );
+            }
+            return id;
+        }
+
+        bool IsStockShadingPipeline ( uint32_t aPath )
+        {
+            return aPath == 0 ||
+                   aPath == "shaders/clustered_phong"_crc32 ||
+                   aPath == "shaders/clustered_phong.txt"_crc32 ||
+                   aPath == "shaders/clustered_phong.pln"_crc32;
+        }
+    }
+
     Model::Model()
         = default;
     Model::~Model()
@@ -60,7 +131,6 @@ namespace AeonGames
         if ( aModelMsg.has_default_pipeline() )
         {
             default_pipeline = {"Pipeline"_crc32, GetReferenceMsgId ( aModelMsg.default_pipeline() ) } ;
-            default_pipeline.Store();
         }
 
         // Default Material ---------------------------------------------------------------------
@@ -93,13 +163,22 @@ namespace AeonGames
             if ( assembly.has_pipeline() )
             {
                 pipeline = {"Pipeline"_crc32, GetReferenceMsgId ( assembly.pipeline() ) } ;
-                pipeline.Store();
             }
 
             if ( assembly.has_material() )
             {
                 material = {"Material"_crc32, GetReferenceMsgId ( assembly.material() ) } ;
                 material.Store();
+            }
+            const Material* surface_material = material.Cast<Material>();
+            const std::string_view shader = surface_material ? surface_material->GetSurfaceShader() : std::string_view {};
+            if ( !shader.empty() || IsStockShadingPipeline ( pipeline.GetPath() ) )
+            {
+                pipeline = LoadSurfacePipeline ( shader.empty() ? "pbr" : shader );
+            }
+            else
+            {
+                pipeline.Store();
             }
             mAssemblies.emplace_back ( mesh, pipeline, material );
         }

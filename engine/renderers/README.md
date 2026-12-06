@@ -200,8 +200,8 @@ Compute stages are **ordered**; index 0 is dispatched first (`lighting.0.comp` b
 
 ### Stock PBR surface contract
 
-In [clustered_phong.frag](../../assets/shadercode/clustered_phong.frag), `evaluate_surface`
-takes mesh UVs, the interpolated view-space normal and tangent basis, and the raw diffuse sample.
+The [clustered lit template](../../assets/shadercode/clustered_lit.frag) calls
+`evaluate_surface` with mesh UVs, the interpolated view-space normal and tangent basis, and the raw diffuse sample.
 The pass samples diffuse before checking for the no-normal sentinel so that path can still
 return the texture unchanged. The stock evaluator reads the remaining textures and factors
 through the existing bindless material record.
@@ -215,6 +215,25 @@ Alpha here is the shading output, not a coverage test.
 The pass keeps the heatmap, back-face and no-normal paths, and owns clustered lighting, shadows,
 and HDR/reflection output writes. Surface evaluation does not change pass state or material
 bindings.
+
+To author an opaque surface, implement `evaluate_surface` in a GLSL hook and register it in
+[CMakeLists.txt](../../assets/shadercode/CMakeLists.txt) with `add_surface_shader(name hook.glsl)`.
+The hook can call `evaluate_pbr_surface` from
+[pbr_surface.glsl](../../assets/shadercode/pbr_surface.glsl) to reuse stock inputs and defaults.
+The cook composes the template, stock helper, and optional hook, then validates the result
+with glslang. For example, select [striped_paint.glsl](../../assets/shadercode/striped_paint.glsl)
+with `surface_shader: "striped_paint"` as in [striped_paint.txt](../../game/materials/striped_paint.txt).
+The shader name starts with a lowercase letter and otherwise accepts lowercase letters, digits, and underscores.
+To see the example in the shipped scene, point the `Sign` model at
+[`models/striped_paint_sign.txt`](../../game/models/striped_paint_sign.txt).
+
+Models with a selected material hook, no pipeline reference, or the old `shaders/clustered_phong`
+reference use the generated stages under `game/shaders/surfaces/`. Metal cooks separate MSL and
+reflection files for those stages. Model loading builds and caches the in-memory pipeline from
+the stages, not a serialized `Pipeline` asset. An explicit material hook takes precedence during
+migration; non-stock legacy pipelines are still used when the material leaves the hook unset.
+Custom surface hooks use opaque blend state; the built-in `pbr` surface keeps the stock pipeline's
+state for compatibility.
 
 ## 6. Runtime settings
 

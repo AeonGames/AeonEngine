@@ -1,0 +1,9 @@
+AEONMDL
+default_material {
+  path: "materials/striped_paint.txt"
+}
+assembly {
+  mesh {
+    path: "polesign/meshes/PoleSign.txt"
+  }
+}
