@@ -72,6 +72,7 @@ Meshes, materials, skeletons, animations, scenes, and models are serialized usin
 
 - **aeontool** — Command-line utility for asset conversion (binary ↔ text), packaging, base64 encoding, game indexes, and character-library transcoding. See [tools/aeontool/README.md](tools/aeontool/README.md).
 - **WorldEditor** — Qt6-based GUI editor for scene and node hierarchy editing, component management, property inspection, and renderer selection.
+  On Apple Silicon, select **Metal** to use the live material graph preview.
 - **Character Creator** - Qt6 modular-character editor with an AeonEngine viewport, outfit/part selection, editable palettes, undo/redo, recipes, and native export. Its optional SideKick resource plugin imports Unity packages directly into memory. See [tools/charactercreator/README.md](tools/charactercreator/README.md).
 - **Blender Addons** — Export meshes, materials, skeletons, animations, models, collisions, images, and complete scenes directly from Blender. The scene exporter preserves instancing and creates light, camera, marker, and environment data. See [tools/blender/README.md](tools/blender/README.md).
 - **metal-shader-tool** — macOS shader cooker that turns shared GLSL/SPIR-V into validated MSL 3.0 and records Metal argument-buffer interface metadata.

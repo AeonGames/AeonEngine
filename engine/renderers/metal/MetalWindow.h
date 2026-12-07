@@ -39,7 +39,7 @@ namespace AeonGames
         void SetClearColor ( float aRed, float aGreen, float aBlue, float aAlpha );
         void ResizeViewport ( int32_t aX, int32_t aY, uint32_t aWidth, uint32_t aHeight );
         void BeginFrame();
-        void PrepareClusters();
+        void PrepareClusters ( bool aEnabled );
         void BeginRenderPass();
         void BeginShadowPass ( const Matrix4x4& aLightViewProjection );
         void EndShadowPass();

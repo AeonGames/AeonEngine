@@ -82,15 +82,9 @@ namespace AeonGames
             }
             mView = ( __bridge NSView* ) aWindowId;
             [mView setWantsLayer:YES];
-            if ( [mView.layer isKindOfClass:[CAMetalLayer class]] )
-            {
-                mLayer = static_cast<CAMetalLayer*> ( mView.layer );
-            }
-            else
-            {
-                mLayer = [CAMetalLayer layer];
-                [mView setLayer:mLayer];
-            }
+            // Qt can retain pending display callbacks for its backing layer.
+            // Host our drawable without replacing or removing that layer.
+            mLayer = [CAMetalLayer layer];
             mLayer.device = mDevice;
             mLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
             mLayer.framebufferOnly = NO;
@@ -109,6 +103,7 @@ namespace AeonGames
                 frame.storagePool = std::make_unique<MetalMemoryPoolBuffer> (
                                         ( __bridge void* ) mDevice, mSettings.mStoragePoolInitialCapacity, 16 );
             }
+            [mView.layer addSublayer:mLayer];
         }
 
         ~Impl()
@@ -133,9 +128,9 @@ namespace AeonGames
                 dispatch_semaphore_signal ( frame.available );
             }
             Finish();
-            if ( [NSThread isMainThread] && mView.layer == mLayer )
+            if ( [NSThread isMainThread] )
             {
-                [mView setLayer:nil];
+                [mLayer removeFromSuperlayer];
             }
         }
 
@@ -287,7 +282,7 @@ namespace AeonGames
             mFrameBegun = true;
         }
 
-        void PrepareClusters()
+        void PrepareClusters ( bool aEnabled )
         {
             BeginFrame();
             if ( !mFrameBegun )
@@ -295,11 +290,22 @@ namespace AeonGames
                 return;
             }
             FrameContext& frame = mFrames[mFrameIndex];
-            frame.clusterAABBs = frame.storagePool->Allocate ( CLUSTER_COUNT * sizeof ( GpuClusterAABB ) );
-            frame.lightGrid = frame.storagePool->Allocate ( CLUSTER_COUNT * sizeof ( GpuLightGridCell ) );
-            frame.lightIndexList = frame.storagePool->Allocate ( LIGHT_INDEX_LIST_CAPACITY * sizeof ( uint32_t ) );
-            frame.lightIndexCounter = frame.storagePool->Allocate ( sizeof ( uint32_t ) );
-            frame.clusterActive = frame.storagePool->Allocate ( CLUSTER_COUNT * sizeof ( uint32_t ) );
+            constexpr size_t grid_size = CLUSTER_COUNT * sizeof ( GpuLightGridCell );
+            frame.lightGrid = frame.storagePool->Allocate ( grid_size );
+            if ( aEnabled )
+            {
+                frame.clusterAABBs = frame.storagePool->Allocate ( CLUSTER_COUNT * sizeof ( GpuClusterAABB ) );
+                frame.lightIndexList = frame.storagePool->Allocate ( LIGHT_INDEX_LIST_CAPACITY * sizeof ( uint32_t ) );
+                frame.lightIndexCounter = frame.storagePool->Allocate ( sizeof ( uint32_t ) );
+                frame.clusterActive = frame.storagePool->Allocate ( CLUSTER_COUNT * sizeof ( uint32_t ) );
+            }
+            else
+            {
+                // Clustered fragments still bind both buffers; zero counts prevent index reads.
+                frame.lightGrid.WriteMemory ( 0, grid_size );
+                frame.lightIndexList = frame.storagePool->Allocate ( sizeof ( uint32_t ) );
+                frame.lightIndexList.WriteMemory ( 0, sizeof ( uint32_t ) );
+            }
             mLastFrameLightGrid = frame.lightGrid;
             mLastFrameClusterActive = frame.clusterActive;
         }
@@ -650,9 +656,9 @@ namespace AeonGames
         {
             BeginFrame();
             if ( aAlignment > kUniformPoolAlignment )
-        {
-            throw std::runtime_error (
-                "Metal argument buffer alignment exceeds the frame uniform pool alignment" );
+            {
+                throw std::runtime_error (
+                    "Metal argument buffer alignment exceeds the frame uniform pool alignment" );
             }
             MetalMemoryPoolBuffer& pool = *mFrames[mFrameIndex].uniformPool;
             const BufferAccessor accessor = pool.Allocate ( std::max<size_t> ( aSize, 1 ) );
@@ -981,10 +987,10 @@ namespace AeonGames
             descriptor.mipmapLevelCount = aMips.size();
             descriptor.storageMode = MTLStorageModeShared;
             descriptor.usage = MTLTextureUsageShaderRead;
-id<MTLTexture> texture = [mDevice newTextureWithDescriptor:descriptor];
+            id<MTLTexture> texture = [mDevice newTextureWithDescriptor:descriptor];
             if ( texture == nil )
-        {
-            throw std::runtime_error ( "MetalRenderer failed to allocate an environment cube" );
+            {
+                throw std::runtime_error ( "MetalRenderer failed to allocate an environment cube" );
             }
             uint32_t size = aFaceSize;
             for ( uint32_t mip = 0; mip < aMips.size(); ++mip )
@@ -1313,9 +1319,9 @@ id<MTLTexture> texture = [mDevice newTextureWithDescriptor:descriptor];
         mImpl->BeginFrame();
     }
 
-    void MetalWindow::PrepareClusters()
+    void MetalWindow::PrepareClusters ( bool aEnabled )
     {
-        mImpl->PrepareClusters();
+        mImpl->PrepareClusters ( aEnabled );
     }
 
     void MetalWindow::BeginRenderPass()

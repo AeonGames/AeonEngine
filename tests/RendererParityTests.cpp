@@ -548,22 +548,29 @@ namespace AeonGames
             0.0f, 5.0f, 0.0f, 1.0f
         };
 
-        Texture capture;
-        renderer->RequestCapture ( window );
-        renderer->BeginRender ( window, &lighting );
-        renderer->Render ( window, model, mesh, shading, &material, Topology::TRIANGLE_LIST,
-                           0, 0xffffffff, 1, 0, nullptr, RenderPass::DepthPrePass );
-        renderer->EndDepthPrePass ( window, &lighting );
-        renderer->Render ( window, model, mesh, shading, &material );
-        renderer->EndRender ( window );
-        renderer->Finish ( window );
-        ASSERT_TRUE ( renderer->ReadPixels ( window, capture ) );
+        for ( const Pipeline * compute : std::array<const Pipeline *, 2> {&lighting, nullptr} )
+        {
+            SCOPED_TRACE ( compute != nullptr ? "Clustered lighting" : "Lighting prepass disabled" );
+            Texture capture;
+            renderer->RequestCapture ( window );
+            renderer->BeginRender ( window, compute );
+            if ( compute != nullptr )
+            {
+                renderer->Render ( window, model, mesh, shading, &material, Topology::TRIANGLE_LIST,
+                                   0, 0xffffffff, 1, 0, nullptr, RenderPass::DepthPrePass );
+                renderer->EndDepthPrePass ( window, compute );
+            }
+            renderer->Render ( window, model, mesh, shading, &material );
+            renderer->EndRender ( window );
+            renderer->Finish ( window );
+            ASSERT_TRUE ( renderer->ReadPixels ( window, capture ) );
 
-        std::set<uint32_t> colors;
-        const size_t covered = CountCoveredPixels ( capture, colors );
-        const size_t pixel_count = static_cast<size_t> ( capture.GetWidth() ) * capture.GetHeight();
-        EXPECT_GT ( covered, pixel_count / 20 );
-        EXPECT_GT ( colors.size(), 16u );
+            std::set<uint32_t> colors;
+            const size_t covered = CountCoveredPixels ( capture, colors );
+            const size_t pixel_count = static_cast<size_t> ( capture.GetWidth() ) * capture.GetHeight();
+            EXPECT_GT ( covered, pixel_count / 20 );
+            EXPECT_GT ( colors.size(), 16u );
+        }
 
         renderer.reset();
         DestroyHiddenRenderWindow ( window );

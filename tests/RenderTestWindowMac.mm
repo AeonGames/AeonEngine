@@ -16,6 +16,7 @@ limitations under the License.
 #import <AppKit/AppKit.h>
 
 #include <stdexcept>
+#include "gtest/gtest.h"
 #include "RenderTestWindow.h"
 
 namespace AeonGames
@@ -75,4 +76,23 @@ namespace AeonGames
             [TestWindows() removeObjectForKey:key];
         }
     }
+
+#ifdef AEON_TEST_HAVE_METAL
+    TEST ( RendererParityTest, MetalPreservesHostViewLayer )
+    {
+        void* window = CreateHiddenRenderWindowMac();
+        NSView* view = ( __bridge NSView* ) window;
+        CALayer* host_layer = view.layer;
+        auto renderer = TryConstructRenderer ( "Metal", window );
+        if ( renderer == nullptr )
+        {
+            DestroyHiddenRenderWindowMac ( window );
+            GTEST_SKIP() << "Metal renderer unavailable on this host.";
+        }
+        EXPECT_EQ ( view.layer, host_layer );
+        renderer.reset();
+        EXPECT_EQ ( view.layer, host_layer );
+        DestroyHiddenRenderWindowMac ( window );
+    }
+#endif
 }

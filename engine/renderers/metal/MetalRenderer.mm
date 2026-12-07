@@ -468,12 +468,11 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
         {
             return;
         }
-        window->BeginFrame();
+        window->PrepareClusters ( aComputePipeline != nullptr );
         if ( aComputePipeline != nullptr )
         {
             LoadPipeline ( *aComputePipeline );
             mImpl->EnsureClusterMarkPipeline();
-            window->PrepareClusters();
             const StorageBufferBinding bindings[]
             {
                 { Mesh::BindingLocations::CLUSTER_AABBS, &window->GetClusterAABBs() },
@@ -980,16 +979,16 @@ fragment float4 OverlayFragment ( OverlayVertexOut input [[stage_in]],
                                      bindings, 0, &window->GetClusterParams(), &window->GetMatrices(),
                                      &window->GetLights(), nullptr, textures );
             culled_batches.push_back ( CulledBatch
-                                       {
-                                           head.mMesh,
-                                           mImpl->mMeshes.at ( head.mMesh->GetConsecutiveId() ).get(),
-                                           mImpl->mPipelines.at ( head.mPipeline->GetConsecutiveId() ).get(),
-                                           head.mMaterial,
-                                           commands,
-                                           models,
-                                           materials,
-                                           count,
-                                       } );
+            {
+                head.mMesh,
+                mImpl->mMeshes.at ( head.mMesh->GetConsecutiveId() ).get(),
+                mImpl->mPipelines.at ( head.mPipeline->GetConsecutiveId() ).get(),
+                head.mMaterial,
+                commands,
+                models,
+                materials,
+                count,
+            } );
         } );
 
         for ( CulledBatch& batch : culled_batches )
