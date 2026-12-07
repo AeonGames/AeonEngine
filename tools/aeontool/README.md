@@ -12,7 +12,7 @@ AeonTool is a multi-purpose command-line tool that operates using subcommands. E
 aeontool <tool> [options]
 ```
 
-Where `<tool>` is one of: `convert`, `pack`, `base64`, `index`,
+Where `<tool>` is one of: `convert`, `pack`, `base64`, `index`, `material-graph`,
 `sidekick`, or `sidekickdb`.
 
 ## Available Tools
@@ -156,6 +156,16 @@ aeontool base64 decode -i image.b64 -o image.png
 ```
 
 ---
+
+### Material graph
+
+```text
+aeontool material-graph <graph-file> <output.glsl>
+```
+
+Validates an `AEONMGR` graph and emits the GLSL surface hook for the shader
+cooker. See [headless material graphs](../../engine/renderers/README.md#headless-material-graphs)
+for the supported nodes and sample.
 
 ### 4. Index
 

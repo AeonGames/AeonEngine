@@ -29,6 +29,7 @@ set(ENGINE_SDK_HEADERS
     ${CMAKE_SOURCE_DIR}/include/aeongames/FrameBuffer.hpp
     ${CMAKE_SOURCE_DIR}/include/aeongames/Mesh.hpp
     ${CMAKE_SOURCE_DIR}/include/aeongames/Material.hpp
+    ${CMAKE_SOURCE_DIR}/include/aeongames/MaterialGraph.hpp
     ${CMAKE_SOURCE_DIR}/include/aeongames/Pipeline.hpp
     ${CMAKE_SOURCE_DIR}/include/aeongames/Buffer.hpp
     ${CMAKE_SOURCE_DIR}/include/aeongames/BufferAccessor.hpp
@@ -106,6 +107,7 @@ set(ENGINE_CORE_SOURCES
     core/Sound.cpp
     core/Pipeline.cpp
     core/Material.cpp
+    core/MaterialGraph.cpp
     core/Mesh.cpp
     core/Collision.cpp
     core/Skeleton.cpp

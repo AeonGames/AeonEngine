@@ -30,6 +30,7 @@ add_library(ProtoBufClasses SHARED
   skeleton.proto
   shader_interface.proto
   material.proto
+  material_graph.proto
   model.proto
   modelcontroller.proto
   transform.proto

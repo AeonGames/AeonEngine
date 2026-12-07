@@ -231,6 +231,32 @@ MSL and reflection files for each stage.
 Custom surface hooks use opaque blend state; the built-in `pbr` surface keeps the stock pipeline's
 state for compatibility.
 
+### Headless material graphs
+
+A graph is an `AEONMGR` text or binary Protobuf asset defined by
+[material_graph.proto](../../proto/material_graph.proto). Use nonzero, unique node IDs and
+stable socket IDs from [the shared node definitions](../../include/aeongames/MaterialGraph.hpp).
+The compiler validates every link and checks for cycles, but emits only the nodes reachable
+from the single Material Output. It supports up to 256 nodes.
+
+| Node type | Inputs and outputs |
+| --- | --- |
+| `texture_sample` | Samples the selected canonical material texture using mesh UVs; outputs linear RGB `color` and raw red-channel `value`. Diffuse is the default slot; diffuse and emissive RGB are decoded from sRGB. |
+| `multiply` | Required `color` and optional scalar `factor` (socket link or node value, default 1); outputs `color`. |
+| `principled_pbr` | Optional `base_color`, `metallic`, `roughness`, `occlusion`, `emissive`; outputs `surface`. Unconnected ports use stock PBR. A connected base color is linear and multiplied by the instance's base-color factor. Normal and alpha remain stock. |
+| `material_output` | Required `surface`; returns the result to the lit template. |
+
+[The paint graph](../../assets/shadercode/paint_graph.txt) cooks through the same surface slot as
+a hand-written hook. The build invokes `aeontool material-graph <graph-file> <output.glsl>`, then
+composes and validates the generated hook. It can also be invoked independently to inspect
+the generated source or diagnose a bad graph. The
+[copper](../../game/materials/graph_copper.txt) and [blue](../../game/materials/graph_blue.txt)
+materials use the same cooked `paint_graph` shader. Changing either material's tint or texture
+does not regenerate the hook.
+To try either in-game, point the `Sign` model in the shipped scene at
+[graph_copper_sign.txt](../../game/models/graph_copper_sign.txt) or
+[graph_blue_sign.txt](../../game/models/graph_blue_sign.txt).
+
 ## 6. Runtime settings
 
 `ConstructRenderer` requires a platform-native window handle and explicit `RendererSettings`. The

@@ -1,0 +1,14 @@
+AEONMTL
+surface_shader: "paint_graph"
+property {
+  name: "BaseColorFactor"
+  vector4 { x: 0.95 y: 0.23 z: 0.04 w: 1 }
+}
+property {
+  name: "MetallicFactor"
+  scalar_float: 0.15
+}
+property {
+  name: "RoughnessFactor"
+  scalar_float: 0.7
+}

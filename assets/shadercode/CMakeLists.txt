@@ -49,7 +49,7 @@ function(add_surface_shader name)
     set(stock "${SHADER_SOURCE_DIR}/pbr_surface.glsl")
     set(hook "")
     if(ARGC EQUAL 2)
-        set(hook "${SHADER_SOURCE_DIR}/${ARGV1}")
+        get_filename_component(hook "${ARGV1}" ABSOLUTE BASE_DIR "${SHADER_SOURCE_DIR}")
     endif()
     set(fragment "${SURFACE_OUTPUT_DIR}/${name}.frag")
     add_custom_command(
@@ -77,6 +77,17 @@ endfunction()
 
 add_surface_shader(pbr)
 add_surface_shader(striped_paint striped_paint.glsl)
+
+set(graph_source "${SHADER_SOURCE_DIR}/paint_graph.txt")
+set(graph_hook "${CMAKE_CURRENT_BINARY_DIR}/graphs/paint_graph.glsl")
+add_custom_command(
+    OUTPUT "${graph_hook}"
+    COMMAND $<TARGET_FILE:aeontool> material-graph "${graph_source}" "${graph_hook}"
+    DEPENDS aeontool "${graph_source}"
+    COMMENT "Compiling material graph paint_graph"
+    VERBATIM
+)
+add_surface_shader(paint_graph "${graph_hook}")
 
 set(BUILTIN_SHADER_STAGES
     lighting.0.comp lighting.1.comp skinning.comp hiz_build.comp cull.comp

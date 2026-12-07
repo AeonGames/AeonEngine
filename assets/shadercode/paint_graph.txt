@@ -1,0 +1,8 @@
+AEONMGR
+node { id: 10 type: "texture_sample" texture_slot: DIFFUSE }
+node { id: 20 type: "multiply" factor: 0.8 }
+node { id: 30 type: "principled_pbr" }
+node { id: 40 type: "material_output" }
+link { source { node: 10 port: "color" } target { node: 20 port: "color" } }
+link { source { node: 20 port: "color" } target { node: 30 port: "base_color" } }
+link { source { node: 30 port: "surface" } target { node: 40 port: "surface" } }

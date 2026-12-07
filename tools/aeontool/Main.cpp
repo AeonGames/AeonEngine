@@ -33,6 +33,7 @@ limitations under the License.
 #include "Pack.h"
 #include "Base64.h"
 #include "Index.h"
+#include "MaterialGraphTool.h"
 #include "Sidekick.h"
 #include "SidekickDatabase.h"
 
@@ -45,6 +46,7 @@ int main ( int argc, char *argv[] )
         { "pack", [] { return std::make_unique<AeonGames::Pack>(); } },
         { "base64", [] { return std::make_unique<AeonGames::Base64>(); } },
         { "index", [] { return std::make_unique<AeonGames::Index>(); } },
+        { "material-graph", [] { return std::make_unique<AeonGames::MaterialGraphTool>(); } },
         { "sidekick", [] { return std::make_unique<AeonGames::Sidekick>(); } },
         { "sidekickdb", [] { return std::make_unique<AeonGames::SidekickDatabase>(); } },
     };

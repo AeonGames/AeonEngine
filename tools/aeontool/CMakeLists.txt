@@ -25,6 +25,7 @@ set(AEONTOOL_HEADERS
   Pack.h
   Base64.h
   Index.h
+  MaterialGraphTool.h
   Sidekick.h
   SidekickDatabase.h
 )
@@ -34,6 +35,7 @@ set(AEONTOOL_SOURCES
   Pack.cpp
   Base64.cpp
   Index.cpp
+  MaterialGraphTool.cpp
   Sidekick.cpp
   SidekickDatabase.cpp
 )

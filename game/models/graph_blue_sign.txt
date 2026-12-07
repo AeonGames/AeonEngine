@@ -1,0 +1,5 @@
+AEONMDL
+assembly {
+  mesh { path: "polesign/meshes/PoleSign.txt" }
+  material { path: "materials/graph_blue.txt" }
+}

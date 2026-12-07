@@ -66,6 +66,7 @@ set(TEST_SRCS
     RendererParityTests.cpp
     SkinnedDrawTests.cpp
     PipelineTests.cpp
+    MaterialGraphTests.cpp
     SamplerTests.cpp
     MeshLayoutTests.cpp
     ShadowSettingsTests.cpp
