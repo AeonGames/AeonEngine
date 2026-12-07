@@ -14,10 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 #include <QResizeEvent>
+#include <QPlatformSurfaceEvent>
 #include <QString>
 #include <QStringList>
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <exception>
 #include <stdexcept>
@@ -33,11 +35,156 @@ limitations under the License.
 #include "aeongames/CRC.hpp"
 #include "aeongames/Node.hpp"
 #include "aeongames/Scene.hpp"
+#include "aeongames/Component.hpp"
+#include "aeongames/ProtoBufClasses.hpp"
+#ifdef _MSC_VER
+#pragma warning( push )
+#pragma warning( disable : PROTOBUF_WARNINGS )
+#endif
+#include "mesh.pb.h"
+#ifdef _MSC_VER
+#pragma warning( pop )
+#endif
 
 namespace AeonGames
 {
-    EngineWindow::EngineWindow ( QWindow *parent ) :
+    namespace
+    {
+        std::unique_ptr<Mesh> MakePreviewMesh()
+        {
+            Mesh original;
+            original.LoadFromFile ( "polesign/meshes/PoleSign.txt" );
+            MeshMsg mesh;
+            const auto write_vector = [] ( auto * aTarget, const Vector3 & aValue )
+            {
+                aTarget->set_x ( aValue.GetX() );
+                aTarget->set_y ( aValue.GetY() );
+                aTarget->set_z ( aValue.GetZ() );
+            };
+            write_vector ( mesh.mutable_center(), original.GetAABB().GetCenter() );
+            write_vector ( mesh.mutable_radii(), original.GetAABB().GetRadii() );
+            for ( const auto& [semantic, size, type, flags, offset] : original.GetAttributes() )
+            {
+                auto* attribute = mesh.add_attribute();
+                attribute->set_semantic ( static_cast<AttributeMsg::AttributeSemantic> ( semantic ) );
+                attribute->set_size ( size );
+                attribute->set_type ( static_cast<AttributeMsg::AttributeType> ( type ) );
+                attribute->set_flags ( static_cast<AttributeMsg::AttributeFlags> ( flags ) );
+                attribute->set_offset ( offset );
+            }
+            const size_t stride = original.GetStride();
+            const size_t index_size = original.GetIndexSize();
+            const auto& indices = original.GetIndexBuffer();
+            const auto& vertices = original.GetVertexBuffer();
+            if ( stride == 0 || vertices.size() < stride * original.GetVertexCount() ||
+                 index_size == 0 || index_size > sizeof ( uint32_t ) ||
+                 indices.size() < index_size * original.GetIndexCount() )
+            {
+                throw std::runtime_error ( "Invalid material preview geometry" );
+            }
+            // Preview draws do not need GPU index compaction.
+            std::string expanded ( stride * original.GetIndexCount(), '\0' );
+            for ( size_t i = 0; i < original.GetIndexCount(); ++i )
+            {
+                uint32_t index = 0;
+                std::memcpy ( &index, indices.data() + i * index_size, index_size );
+                if ( index >= original.GetVertexCount() )
+                {
+                    throw std::runtime_error ( "Invalid material preview vertex index" );
+                }
+                std::memcpy ( expanded.data() + i * stride, vertices.data() + index * stride, stride );
+            }
+            mesh.set_vertexcount ( original.GetIndexCount() );
+            mesh.set_vertexstride ( static_cast<uint32_t> ( stride ) );
+            mesh.set_vertexbuffer ( expanded.data(), expanded.size() );
+            auto result = std::make_unique<Mesh>();
+            result->LoadFromPBMsg ( mesh );
+            return result;
+        }
+
+        class MaterialPreviewComponent final : public Component
+        {
+        public:
+            MaterialPreviewComponent ( const Mesh& aMesh, const Pipeline* const& aPipeline, const Material* const& aMaterial ) :
+                mMesh{aMesh}, mPipeline{aPipeline}, mMaterial{aMaterial} {}
+            const StringId& GetClassId() const override
+            {
+                static constexpr StringId id{"MaterialPreview"};
+                return id;
+            }
+            size_t GetPropertyCount() const override
+            {
+                return 0;
+            }
+            const StringId* GetPropertyInfoArray() const override
+            {
+                return nullptr;
+            }
+            Property GetProperty ( const StringId& ) const override
+            {
+                return {};
+            }
+            void SetProperty ( uint32_t, const Property& ) override {}
+            void Update ( Node& aNode, double ) override
+            {
+                aNode.SetAABB ( mMesh.GetAABB() );
+            }
+            void ProcessMessage ( Node&, uint32_t, const void* ) override {}
+            void Collect ( const Node& aNode, std::vector<RenderItem>& aQueue ) const override
+            {
+                aQueue.push_back ( {&mMesh, mPipeline, mMaterial, nullptr, aNode.GetGlobalTransform() } );
+            }
+        private:
+            const Mesh& mMesh;
+            const Pipeline* const& mPipeline;
+            const Material* const& mMaterial;
+        };
+    }
+
+    void EngineWindow::SetMaterialPreview ( const Pipeline& aPipeline, const Material& aMaterial )
+    {
+        if ( !mMaterialPreview )
+        {
+            auto mesh = MakePreviewMesh();
+            auto scene = std::make_unique<Scene>();
+            scene->SetLightingEnabled ( true );
+            scene->SetAmbient ( {1, 1, 1, 0.45f} );
+            auto node = std::make_unique<Node>();
+            node->AddComponent ( std::make_unique<MaterialPreviewComponent> ( *mesh, mPreviewPipeline, mPreviewMaterial ) );
+            scene->Add ( std::move ( node ) );
+            const auto& bounds = mesh->GetAABB();
+            const auto& center = bounds.GetCenter();
+            const float distance = bounds.GetRadii().GetLength() * 2.4f;
+            mCameraRotation = QQuaternion::fromAxisAndAngle ( 1.0f, 0.0f, 0.0f, -10.0f );
+            mCameraLocation = QVector3D{center.GetX(), center.GetY(), center.GetZ() } -
+                              mCameraRotation.rotatedVector ( forward ) * distance;
+            mFar = distance * 3.0f;
+            mPreviewMesh = std::move ( mesh );
+            mMaterialPreview = std::move ( scene );
+        }
+        mPreviewPipeline = &aPipeline;
+        mPreviewMaterial = &aMaterial;
+        requestUpdate();
+    }
+
+    void EngineWindow::FinishMaterialPreview()
+    {
+        if ( mWinId )
+        {
+            qWorldEditorApp->GetRenderer()->Finish ( mWinId );
+        }
+    }
+
+    void EngineWindow::SetPreviewErrorHandler ( std::function<void ( const QString& ) > aHandler )
+    {
+        mPreviewErrorHandler = std::move ( aHandler );
+    }
+
+    EngineWindow::EngineWindow ( QWindow *parent ) : EngineWindow ( Purpose::SCENE, parent ) {}
+
+    EngineWindow::EngineWindow ( Purpose aPurpose, QWindow *parent ) :
         QWindow{ parent },
+        mPreviewOnly{ aPurpose == Purpose::MATERIAL_PREVIEW },
         mTimer{},
         mStopWatch{},
         mFrustumVerticalHalfAngle{}, mStep{ 0.1f },
@@ -52,7 +199,7 @@ namespace AeonGames
         // so lets go with Metal.
         setSurfaceType ( QSurface::MetalSurface );
 #else
-        setSurfaceType ( QSurface::OpenGLSurface );
+        setSurfaceType ( mPreviewOnly ? QSurface::RasterSurface : QSurface::OpenGLSurface );
 #endif
 
         /* On Windows we want the window to own its device context.
@@ -74,10 +221,11 @@ namespace AeonGames
             setFlags ( current_flags | Qt::MSWindowsOwnDC );
         }
 
-        // Get the native window handle
-        mWinId = reinterpret_cast<void*> ( winId() );
-
-        qWorldEditorApp->AttachWindowToRenderer ( mWinId );
+        if ( !mPreviewOnly )
+        {
+            mWinId = reinterpret_cast<void*> ( winId() );
+            qWorldEditorApp->AttachWindowToRenderer ( mWinId );
+        }
         connect ( &mTimer, SIGNAL ( timeout() ), this, SLOT ( requestUpdate() ) );
 
         QSettings settings{};
@@ -92,9 +240,11 @@ namespace AeonGames
         QColor background_color = settings.value ( "BackgroundColor", QColor ( 127, 127, 127 ) ).value<QColor>();
         settings.endGroup();
 
-        qWorldEditorApp->GetRenderer()->SetClearColor ( mWinId, background_color.redF(), background_color.greenF(), background_color.blueF(), 1.0f );
-
-        updateViewMatrix();
+        if ( mWinId )
+        {
+            qWorldEditorApp->GetRenderer()->SetClearColor ( mWinId, background_color.redF(), background_color.greenF(), background_color.blueF(), 1.0f );
+            updateViewMatrix ( false );
+        }
 #if 0
         float half_radius = ( static_cast<float> ( geometry().size().width() ) / static_cast<float> ( geometry().size().height() ) ) / 2;
         float v1[2] = { 1, 0 };
@@ -110,9 +260,17 @@ namespace AeonGames
     {
         stop();
         mTimer.disconnect();
+        if ( mPreviewMesh )
+        {
+            FinishMaterialPreview();
+            qWorldEditorApp->GetRenderer()->UnloadMesh ( *mPreviewMesh );
+        }
         // Detach from renderer BEFORE Qt destroys the NSView
         // This ensures Vulkan releases the Metal layer first
-        qWorldEditorApp->DetachWindowFromRenderer ( mWinId );
+        if ( mWinId )
+        {
+            qWorldEditorApp->DetachWindowFromRenderer ( mWinId );
+        }
         // Reset to prevent use-after-free
         mWinId = nullptr;
         std::cout << LogLevel::Info << "EngineWindow destroyed" << std::endl;
@@ -228,7 +386,7 @@ namespace AeonGames
         }
         QWindow::resizeEvent ( aResizeEvent );
         auto renderer = qWorldEditorApp->GetRenderer();
-        if ( renderer != nullptr )
+        if ( renderer != nullptr && mWinId )
         {
             QSize window_size{ aResizeEvent->size() };
             renderer->ResizeViewport ( mWinId,
@@ -260,7 +418,14 @@ namespace AeonGames
             v2[1] /= length;
             mFrustumVerticalHalfAngle = acosf ( ( v1[0] * v2[0] ) + ( v1[1] * v2[1] ) );
 #endif
-            start();
+            if ( mPreviewOnly )
+            {
+                requestUpdate();
+            }
+            else
+            {
+                start();
+            }
         }
         else
         {
@@ -273,7 +438,30 @@ namespace AeonGames
         Q_UNUSED ( aExposeEvent );
         if ( isExposed() )
         {
-            start();
+            if ( mPreviewOnly )
+            {
+                const auto native_id = reinterpret_cast<void*> ( winId() );
+                if ( mWinId != native_id )
+                {
+                    if ( mWinId )
+                    {
+                        FinishMaterialPreview();
+                        qWorldEditorApp->DetachWindowFromRenderer ( mWinId );
+                    }
+                    mWinId = native_id;
+                    qWorldEditorApp->AttachWindowToRenderer ( mWinId );
+                    auto* renderer = qWorldEditorApp->GetRenderer();
+                    renderer->SetClearColor ( mWinId, 0.17f, 0.18f, 0.2f, 1.0f );
+                    renderer->ResizeViewport ( mWinId, 0, 0, qRound ( width() * devicePixelRatio() ),
+                                               qRound ( height() * devicePixelRatio() ) );
+                    mAspectRatio = static_cast<float> ( width() ) / std::max ( height(), 1 );
+                }
+                requestUpdate();
+            }
+            else
+            {
+                start();
+            }
         }
         else
         {
@@ -285,12 +473,40 @@ namespace AeonGames
     {
         switch ( aEvent->type() )
         {
+        case QEvent::PlatformSurface:
+            if ( mPreviewOnly && mWinId &&
+                 static_cast<QPlatformSurfaceEvent * > ( aEvent )->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed )
+            {
+                FinishMaterialPreview();
+                qWorldEditorApp->DetachWindowFromRenderer ( mWinId );
+                mWinId = nullptr;
+            }
+            return QWindow::event ( aEvent );
         case QEvent::UpdateRequest:
-            if ( !geometry().width() || !geometry().height() || !qWorldEditorApp->GetRenderer() )
+            if ( !mWinId || !isExposed() || !geometry().width() || !geometry().height() || !qWorldEditorApp->GetRenderer() )
             {
                 return QWindow::event ( aEvent );
             }
             {
+                if ( mPreviewOnly )
+                {
+                    if ( !mMaterialPreview )
+                    {
+                        return true;
+                    }
+                    try
+                    {
+                        RenderMaterialPreview();
+                    }
+                    catch ( const std::runtime_error& error )
+                    {
+                        if ( mPreviewErrorHandler )
+                        {
+                            mPreviewErrorHandler ( QString::fromUtf8 ( error.what() ) );
+                        }
+                    }
+                    return true;
+                }
                 double delta = 0.0;
                 if ( mStopWatch.isValid() )
                 {
@@ -402,12 +618,38 @@ namespace AeonGames
         }
     }
 
-    void EngineWindow::updateViewMatrix()
+    void EngineWindow::RenderMaterialPreview()
+    {
+        auto* renderer = qWorldEditorApp->GetRenderer();
+        renderer->BeginFrame ( mWinId );
+        updateViewMatrix ( false );
+        Matrix4x4 projection;
+        projection.Perspective ( mFieldOfView, mAspectRatio, mNear, mFar );
+        renderer->SetProjectionMatrix ( mWinId, projection );
+        mMaterialPreview->Update ( 0.0 );
+        GpuLight key;
+        key.type = static_cast<uint32_t> ( LightType::Directional );
+        key.direction_cosOuter = {-0.4f, 0.6f, -0.7f, -1};
+        key.color_intensity = {1, 0.96f, 0.9f, 2.0f};
+        mMaterialPreview->AddLight ( key );
+        renderer->SetLights ( mWinId, mMaterialPreview->GetFrameLights() );
+        renderer->SetGlobals ( mWinId, mMaterialPreview->GetGlobals() );
+        renderer->RenderScene ( mWinId, *mMaterialPreview );
+    }
+
+    void EngineWindow::updateViewMatrix ( bool aRequestUpdate )
     {
         Transform view_transform;
         view_transform.SetTranslation ( Vector3 ( mCameraLocation.x(), mCameraLocation.y(), mCameraLocation.z() ) );
         view_transform.SetRotation ( Quaternion ( mCameraRotation.scalar(), mCameraRotation.x(), mCameraRotation.y(), mCameraRotation.z() ) );
-        qWorldEditorApp->GetRenderer()->SetViewMatrix ( mWinId, view_transform.GetInverted().GetMatrix() );
+        if ( mWinId )
+        {
+            qWorldEditorApp->GetRenderer()->SetViewMatrix ( mWinId, view_transform.GetInverted().GetMatrix() );
+        }
+        if ( aRequestUpdate && mPreviewOnly && mMaterialPreview )
+        {
+            requestUpdate();
+        }
     }
 
     void EngineWindow::keyPressEvent ( QKeyEvent * event )

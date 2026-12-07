@@ -37,6 +37,8 @@ namespace AeonGames
         MainWindow ( QWidget* parent = nullptr, Qt::WindowFlags flags = Qt::WindowFlags{} );
         /** @brief Destructor. */
         ~MainWindow();
+    protected:
+        void closeEvent ( QCloseEvent* aEvent ) override;
     private slots:
         void on_actionNewScene_triggered();
         void on_actionNewShader_triggered();

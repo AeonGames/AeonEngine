@@ -991,6 +991,7 @@ namespace AeonGames
 
         glBindFramebuffer ( GL_FRAMEBUFFER, mShadowFrameBuffer );
         glViewport ( 0, 0, settings.mDirectionalShadowMapResolution, settings.mDirectionalShadowMapResolution );
+        glDepthMask ( GL_TRUE );
         glClear ( GL_DEPTH_BUFFER_BIT );
         glEnable ( GL_DEPTH_TEST );
         // Slope-scaled depth bias pushes caster depths away from the light so
@@ -1230,6 +1231,7 @@ namespace AeonGames
         glFramebufferTextureLayer ( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                                     mSpotShadowDepthTexture, 0, static_cast<GLint> ( aSlot ) );
         glViewport ( 0, 0, settings.mSpotShadowMapResolution, settings.mSpotShadowMapResolution );
+        glDepthMask ( GL_TRUE );
         glClear ( GL_DEPTH_BUFFER_BIT );
         glEnable ( GL_DEPTH_TEST );
         // Slope-scaled depth bias to fight self-shadow acne, as in the
@@ -1342,6 +1344,7 @@ namespace AeonGames
         // shader's gl_Layer selects the caster's six faces.
         glFramebufferTexture ( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, mPointShadowDepthTexture, 0 );
         glViewport ( 0, 0, settings.mPointShadowMapResolution, settings.mPointShadowMapResolution );
+        glDepthMask ( GL_TRUE );
         // The layered attachment covers every caster's layers, so clear the whole
         // array once, before the first caster, to avoid wiping a caster already
         // rendered this frame.
@@ -1560,6 +1563,11 @@ namespace AeonGames
         // LEQUAL, so a fragment at exactly the pre-pass depth still passes).
         // Colour always clears -- the depth pre-pass wrote only throwaway
         // sentinels to the colour/G-buffer attachments.
+        if ( aClearDepth )
+        {
+            // The previous fullscreen resolve disables writes to drawable depth.
+            glDepthMask ( GL_TRUE );
+        }
         glClear ( aClearDepth ? ( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT ) : GL_COLOR_BUFFER_BIT );
         glEnable ( GL_DEPTH_TEST );
         // Opaque scene geometry must not blend: it is drawn in arbitrary order
@@ -1704,10 +1712,6 @@ namespace AeonGames
         // buffer-less fullscreen triangle runs the tonemap pipeline (exposure +
         // ACES tone map + sRGB encode), sampling the HDR colour texture.
         mFrameBuffer.Unbind();
-        glDisable ( GL_DEPTH_TEST );
-        OPENGL_CHECK_ERROR_NO_THROW;
-        glDisable ( GL_BLEND );
-        OPENGL_CHECK_ERROR_NO_THROW;
         if ( !mTonemapLoaded )
         {
             mTonemapPipeline.LoadBuiltin ( BuiltinProgram::TONEMAP );

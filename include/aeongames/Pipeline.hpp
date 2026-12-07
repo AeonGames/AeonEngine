@@ -18,6 +18,7 @@ limitations under the License.
 
 #include <cstdint>
 #include <initializer_list>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -273,6 +274,8 @@ namespace AeonGames
         DLL void LoadBuiltin ( BuiltinProgram aProgram );
         /** @brief Load the individual cooked stages for an opaque material surface. */
         DLL void LoadSurface ( std::string_view aName );
+        /** @brief Load a freshly cooked surface fragment from disk for editor preview. */
+        DLL void LoadCookedSurface ( const std::filesystem::path& aFragment );
         /** Release all pipeline resources. */
         DLL void Unload();
         /** @brief Runtime identity used by backend caches. */

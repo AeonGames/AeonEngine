@@ -24,6 +24,7 @@ limitations under the License.
 #include <QMatrix4x4>
 #include <QPoint>
 #include <QCloseEvent>
+#include <functional>
 
 #include "WorldEditor.h"
 #include "aeongames/AeonEngine.hpp"
@@ -37,6 +38,8 @@ namespace AeonGames
     class Scene;
     class Node;
     class Window;
+    class Material;
+    class Mesh;
     /** @brief Rendering window that hosts the engine viewport. */
     class EngineWindow : public QWindow
     {
@@ -47,6 +50,8 @@ namespace AeonGames
          * @param parent Parent window.
          */
         EngineWindow ( QWindow *parent = nullptr );
+        enum class Purpose { SCENE, MATERIAL_PREVIEW };
+        explicit EngineWindow ( Purpose aPurpose, QWindow *parent = nullptr );
         /** @brief Destructor. */
         ~EngineWindow();
         /** @brief Stop the rendering loop. */
@@ -58,6 +63,11 @@ namespace AeonGames
          * @param aScene Pointer to the scene, or nullptr to clear.
          */
         void setScene ( const Scene* aScene );
+        /** @brief Set the compiled surface and instance data for a material preview. */
+        void SetMaterialPreview ( const Pipeline& aPipeline, const Material& aMaterial );
+        /** @brief Synchronize the preview before its material or pipeline is replaced. */
+        void FinishMaterialPreview();
+        void SetPreviewErrorHandler ( std::function<void ( const QString& ) > aHandler );
         /**
          * @brief Set the camera field of view.
          * @param aFieldOfView Field of view in degrees.
@@ -104,9 +114,16 @@ namespace AeonGames
         void mouseReleaseEvent ( QMouseEvent * event ) final;
         void wheelEvent ( QWheelEvent *event ) final;
         bool event ( QEvent* aEvent ) final;
-        void updateViewMatrix();
+        void RenderMaterialPreview();
+        void updateViewMatrix ( bool aRequestUpdate = true );
         void* mWinId{ nullptr };
         const Scene* mScene{nullptr};
+        bool mPreviewOnly{};
+        std::function<void ( const QString& ) > mPreviewErrorHandler;
+        std::unique_ptr<Scene> mMaterialPreview{};
+        std::unique_ptr<Mesh> mPreviewMesh{};
+        const Pipeline* mPreviewPipeline{};
+        const Material* mPreviewMaterial{};
         QPointF mLastCursorPosition;
         QTimer mTimer;
         QElapsedTimer mStopWatch;

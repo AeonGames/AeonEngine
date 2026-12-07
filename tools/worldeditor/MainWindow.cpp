@@ -14,9 +14,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 #include <QFileDialog>
+#include <QFile>
+#include <QCloseEvent>
 #include <QMdiSubWindow>
 #include <QSurfaceFormat>
-#include <QScrollArea>
 #include <QColorSpace>
 #include <QColor>
 #include <iostream>
@@ -53,8 +54,18 @@ namespace AeonGames
 
     void MainWindow::on_actionExit_triggered()
     {
-        mUi.mdiArea->closeAllSubWindows();
         close();
+    }
+
+    void MainWindow::closeEvent ( QCloseEvent* aEvent )
+    {
+        mUi.mdiArea->closeAllSubWindows();
+        if ( mUi.mdiArea->currentSubWindow() != nullptr )
+        {
+            aEvent->ignore();
+            return;
+        }
+        QMainWindow::closeEvent ( aEvent );
     }
 
     void MainWindow::on_actionNewScene_triggered()
@@ -75,11 +86,29 @@ namespace AeonGames
         QString filename = QFileDialog::getOpenFileName ( this,
                            tr ( "Open Scene" ),
                            tr ( "" ),
-                           tr ( "Scene Files (*.scn *.txt)" ) );
+                           tr ( "Scenes and Material Graphs (*.scn *.txt *.mgr)" ) );
 
         if ( ! ( filename.isEmpty() || filename.isNull() ) )
         {
             QFileInfo fileinfo ( filename );
+            QFile file ( filename );
+            if ( file.open ( QIODevice::ReadOnly ) && file.read ( 7 ) == "AEONMGR" )
+            {
+                auto* graph = new NodeView;
+                auto* window = mUi.mdiArea->addSubWindow ( graph );
+                window->setAttribute ( Qt::WA_DeleteOnClose );
+                if ( graph->Open ( filename ) )
+                {
+                    window->showMaximized();
+                    mUi.actionSave->setEnabled ( true );
+                    mUi.actionSaveAs->setEnabled ( true );
+                }
+                else
+                {
+                    window->close();
+                }
+                return;
+            }
             SceneWindow* sceneWindow;
             QMdiSubWindow*
             mdiSubWindow = mUi.mdiArea->addSubWindow ( sceneWindow = new SceneWindow ( mUi.mdiArea ) );
@@ -102,7 +131,12 @@ namespace AeonGames
         {
             return;
         }
-        SceneWindow* sceneWindow = reinterpret_cast<SceneWindow*> ( mdiSubWindow->widget() );
+        if ( auto * graph = qobject_cast<NodeView * > ( mdiSubWindow->widget() ) )
+        {
+            graph->Save ( false );
+            return;
+        }
+        SceneWindow* sceneWindow = qobject_cast<SceneWindow*> ( mdiSubWindow->widget() );
         if ( sceneWindow == nullptr )
         {
             return;
@@ -127,7 +161,12 @@ namespace AeonGames
         {
             return;
         }
-        SceneWindow* sceneWindow = reinterpret_cast<SceneWindow*> ( mdiSubWindow->widget() );
+        if ( auto * graph = qobject_cast<NodeView * > ( mdiSubWindow->widget() ) )
+        {
+            graph->Save ( true );
+            return;
+        }
+        SceneWindow* sceneWindow = qobject_cast<SceneWindow*> ( mdiSubWindow->widget() );
         if ( sceneWindow == nullptr )
         {
             return;
@@ -159,7 +198,12 @@ namespace AeonGames
         {
             QColor color{};
             float intensity{};
-            reinterpret_cast<SceneWindow*> ( mdiSubWindow->widget() )->GetAmbient ( color, intensity );
+            auto* scene = qobject_cast<SceneWindow*> ( mdiSubWindow->widget() );
+            if ( scene == nullptr )
+            {
+                return;
+            }
+            scene->GetAmbient ( color, intensity );
             mCameraSettings->SetAmbient ( color, intensity );
         }
         mCameraSettings->exec();
@@ -167,13 +211,9 @@ namespace AeonGames
 
     void MainWindow::on_actionNewShader_triggered()
     {
-        QScrollArea* scrollArea{new QScrollArea{mUi.mdiArea}};
-        NodeView* nodeView{new NodeView{scrollArea}};
-        scrollArea->setWidget ( nodeView );
-        scrollArea->setWidgetResizable ( true );
-        QMdiSubWindow* mdiSubWindow{ mUi.mdiArea->addSubWindow ( scrollArea ) };
+        QMdiSubWindow* mdiSubWindow{ mUi.mdiArea->addSubWindow ( new NodeView ) };
         mdiSubWindow->setAttribute ( Qt::WA_DeleteOnClose );
-        mdiSubWindow->setWindowTitle ( tr ( "Untitled Shader" ) );
+        mdiSubWindow->setWindowTitle ( tr ( "Untitled Material Graph" ) );
         mdiSubWindow->showMaximized();
         mdiSubWindow->setMinimumSize ( QSize ( 128, 128 ) );
         mUi.actionSave->setEnabled ( true );
@@ -188,7 +228,10 @@ namespace AeonGames
         {
             return;
         }
-        reinterpret_cast<SceneWindow * > ( mdiSubWindow->widget() )->SetFieldOfView ( static_cast<float> ( aFieldOfView ) );
+        if ( auto * scene = qobject_cast<SceneWindow * > ( mdiSubWindow->widget() ) )
+        {
+            scene->SetFieldOfView ( static_cast<float> ( aFieldOfView ) );
+        }
     }
 
     void MainWindow::nearChanged ( double aNear )
@@ -199,7 +242,10 @@ namespace AeonGames
         {
             return;
         }
-        reinterpret_cast<SceneWindow * > ( mdiSubWindow->widget() )->SetNear ( static_cast<float> ( aNear ) );
+        if ( auto * scene = qobject_cast<SceneWindow * > ( mdiSubWindow->widget() ) )
+        {
+            scene->SetNear ( static_cast<float> ( aNear ) );
+        }
     }
 
     void MainWindow::farChanged ( double aFar )
@@ -210,7 +256,10 @@ namespace AeonGames
         {
             return;
         }
-        reinterpret_cast<SceneWindow * > ( mdiSubWindow->widget() )->SetFar ( static_cast<float> ( aFar ) );
+        if ( auto * scene = qobject_cast<SceneWindow * > ( mdiSubWindow->widget() ) )
+        {
+            scene->SetFar ( static_cast<float> ( aFar ) );
+        }
     }
 
     void MainWindow::ambientChanged()
@@ -221,7 +270,9 @@ namespace AeonGames
         {
             return;
         }
-        reinterpret_cast<SceneWindow * > ( mdiSubWindow->widget() )->SetAmbient (
-            mCameraSettings->GetAmbientColor(), mCameraSettings->GetAmbientIntensity() );
+        if ( auto * scene = qobject_cast<SceneWindow * > ( mdiSubWindow->widget() ) )
+        {
+            scene->SetAmbient ( mCameraSettings->GetAmbientColor(), mCameraSettings->GetAmbientIntensity() );
+        }
     }
 }

@@ -14,6 +14,7 @@
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}
                     ${CMAKE_BINARY_DIR}/engine
+                    ${CMAKE_BINARY_DIR}/proto
                     ${CMAKE_CURRENT_BINARY_DIR}
                     models
                     delegates
@@ -143,6 +144,7 @@ endif()
 
 target_link_libraries(worldeditor
                       AeonEngine
+                      ProtoBufClasses
                       ${Qt6Core_LIBRARIES}
                       ${Qt6Gui_LIBRARIES}
                       ${Qt6Widgets_LIBRARIES}

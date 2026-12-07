@@ -53,8 +53,13 @@ namespace AeonGames
         auto* unused = graph.add_node();
         unused->set_id ( 90 );
         unused->set_type ( "texture_sample" );
+        unused->mutable_position()->set_x ( 320.5 );
+        unused->mutable_position()->set_y ( -18.0 );
         MaterialGraphMsg round_trip;
         ASSERT_TRUE ( round_trip.ParseFromString ( graph.SerializeAsString() ) );
+        EXPECT_EQ ( round_trip.node ( 4 ).position().x(), 320.5 );
+        EXPECT_EQ ( round_trip.node ( 4 ).position().y(), -18.0 );
+        round_trip.mutable_node ( 4 )->clear_position();
         round_trip.mutable_node()->SwapElements ( 0, 4 );
         round_trip.mutable_link()->SwapElements ( 0, 2 );
         const std::string source = CompileMaterialGraph ( graph );

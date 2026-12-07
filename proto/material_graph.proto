@@ -30,6 +30,11 @@ message MaterialGraphMsg {
         string type = 2;
         optional TextureSlot texture_slot = 3;
         optional float factor = 4;
+        message Position {
+            double x = 1;
+            double y = 2;
+        }
+        Position position = 5;
     }
     message PortRef {
         uint32 node = 1;

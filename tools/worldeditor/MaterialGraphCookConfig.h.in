@@ -1,0 +1,13 @@
+#ifndef AEONGAMES_MATERIALGRAPHCOOKCONFIG_H
+#define AEONGAMES_MATERIALGRAPHCOOKCONFIG_H
+
+namespace AeonGames
+{
+    inline constexpr auto kGraphCmake = "@CMAKE_COMMAND@";
+    inline constexpr auto kGraphShaderSource = "@CMAKE_SOURCE_DIR@/assets/shadercode";
+    inline constexpr auto kGraphGlslang = "@GLSLANG_VALIDATOR_EXECUTABLE@";
+    inline constexpr auto kGraphSpirvCross = "@SPIRV_CROSS_EXECUTABLE@";
+    inline constexpr auto kGraphMetalCompiler = "@METAL_COMPILER_EXECUTABLE@";
+    inline constexpr auto kGraphMetalSdk = "@METAL_SDK_ROOT@";
+}
+#endif

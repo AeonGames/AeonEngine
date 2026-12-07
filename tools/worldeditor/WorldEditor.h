@@ -89,6 +89,10 @@ namespace AeonGames
         /** @brief Get the current renderer.
          *  @return Pointer to the renderer, or nullptr if none. */
         Renderer* GetRenderer();
+        const std::string& GetRendererName() const
+        {
+            return mRendererName;
+        }
     private:
         int mStringIdMetaType{};
         int mStringMetaType{};

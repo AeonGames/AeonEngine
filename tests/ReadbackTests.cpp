@@ -23,6 +23,9 @@ limitations under the License.
 #include "aeongames/Renderer.hpp"
 #include "aeongames/Texture.hpp"
 #include "RenderTestWindow.h"
+#if defined(AEON_TEST_HAVE_OPENGL) && defined(_WIN32)
+#include <GL/gl.h>
+#endif
 
 using namespace ::testing;
 namespace AeonGames
@@ -53,11 +56,41 @@ namespace AeonGames
         }
         renderer->ResizeViewport ( window, 0, 0, 64, 64 );
 
-        auto capture_frame = [&renderer, window] ( Texture & aTexture ) -> bool
+        auto capture_frame = [&renderer, window, aRendererName] ( Texture & aTexture, bool aSecondFrame = false ) -> bool
         {
             renderer->RequestCapture ( window );
             renderer->BeginFrame ( window );
             renderer->BeginRenderPass ( window );
+#if defined(AEON_TEST_HAVE_OPENGL) && defined(_WIN32)
+            if ( std::string_view {aRendererName} == "OpenGL" )
+            {
+                if ( aSecondFrame )
+                {
+                    float depth = 0;
+                    glReadPixels ( 0, 0, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth );
+                    EXPECT_FLOAT_EQ ( depth, 1.0f ) << "scene depth was not cleared after the previous resolve";
+                    using BindFramebuffer = void ( APIENTRY* ) ( GLenum, GLuint );
+                    const auto bind = reinterpret_cast<BindFramebuffer> ( wglGetProcAddress ( "glBindFramebuffer" ) );
+                    if ( bind == nullptr )
+                    {
+                        ADD_FAILURE() << "Could not bind the OpenGL drawable for the depth regression";
+                        renderer->EndRender ( window );
+                        return false;
+                    }
+                    // Seed the exact back buffer EndRender will resolve into.
+                    bind ( 0x8D40 /* GL_FRAMEBUFFER */, 0 );
+                }
+                // On the first frame seed HDR depth, which the next frame must clear.
+                glDepthMask ( GL_TRUE );
+                glClearDepth ( 0.0 );
+                glClear ( GL_DEPTH_BUFFER_BIT );
+                glClearDepth ( 1.0 );
+                EXPECT_EQ ( glGetError(), static_cast<GLenum> ( GL_NO_ERROR ) );
+            }
+#else
+            ( void ) aRendererName;
+            ( void ) aSecondFrame;
+#endif
             renderer->EndRender ( window );
             renderer->Finish ( window );
             return renderer->ReadPixels ( window, aTexture );
@@ -95,7 +128,7 @@ namespace AeonGames
         EXPECT_TRUE ( any_colour ) << "captured frame is entirely black; nothing was read";
 
         Texture second;
-        ASSERT_TRUE ( capture_frame ( second ) );
+        ASSERT_TRUE ( capture_frame ( second, true ) );
         EXPECT_EQ ( second.GetWidth(), first.GetWidth() );
         EXPECT_EQ ( second.GetHeight(), first.GetHeight() );
         EXPECT_EQ ( second.GetPixels(), pixels )

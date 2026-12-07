@@ -162,6 +162,7 @@ namespace AeonGames
         mMaterialStore.clear();
         mTextureStore.clear();
         mPipelineStore.clear();
+        mMeshPipelineStore.clear();
         mMeshStore.clear();
         FinalizeGeometry();
         for ( auto& i : mVkDescriptorSetLayouts )
@@ -1028,11 +1029,12 @@ namespace AeonGames
             combine ( std::get<3> ( attribute ) );
             combine ( std::get<4> ( attribute ) );
         }
-        auto it = mPipelineStore.find ( key );
-        if ( it == mPipelineStore.end() )
+        auto& variants = mMeshPipelineStore[aPipeline.GetConsecutiveId()];
+        auto it = variants.find ( key );
+        if ( it == variants.end() )
         {
-            it = mPipelineStore.emplace ( key, VulkanPipeline{*this, aPipeline, aMesh.GetAttributes(),
-                                          static_cast<uint32_t> ( aMesh.GetStride() ), aRenderPass} ).first;
+            it = variants.emplace ( key, VulkanPipeline{*this, aPipeline, aMesh.GetAttributes(),
+                                    static_cast<uint32_t> ( aMesh.GetStride() ), aRenderPass} ).first;
         }
         return &it->second;
     }
@@ -1071,6 +1073,18 @@ namespace AeonGames
 
     void VulkanRenderer::UnloadPipeline ( const Pipeline& aPipeline )
     {
+        if ( auto variants = mMeshPipelineStore.find ( aPipeline.GetConsecutiveId() ); variants != mMeshPipelineStore.end() )
+        {
+            for ( const auto& variant : variants->second )
+            {
+                if ( mBoundPipeline == &variant.second )
+                {
+                    mBoundPipeline = nullptr;
+                    break;
+                }
+            }
+            mMeshPipelineStore.erase ( variants );
+        }
         auto it = mPipelineStore.find ( aPipeline.GetConsecutiveId() );
         if ( it == mPipelineStore.end() )
         {
@@ -1937,6 +1951,7 @@ namespace AeonGames
         mMaterialStore.clear();
         mTextureStore.clear();
         mPipelineStore.clear();
+        mMeshPipelineStore.clear();
         mMeshStore.clear();
         FinalizeGeometry();
         for ( auto& i : mVkDescriptorSetLayouts )

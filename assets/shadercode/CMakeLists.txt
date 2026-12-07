@@ -7,6 +7,11 @@ find_program(GLSLANG_VALIDATOR_EXECUTABLE NAMES glslangValidator glslang
              HINTS "$ENV{VULKAN_SDK}/Bin" "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/glslang"
              REQUIRED)
 
+if(TARGET worldeditor)
+    configure_file("${CMAKE_SOURCE_DIR}/tools/worldeditor/MaterialGraphCookConfig.h.in"
+                   "${CMAKE_BINARY_DIR}/tools/worldeditor/MaterialGraphCookConfig.h" @ONLY)
+endif()
+
 set(surface_vertex "${SHADER_SOURCE_DIR}/static_mesh.vert")
 set(vertex_artifact "${SURFACE_OUTPUT_DIR}/mesh.vert")
 add_custom_command(

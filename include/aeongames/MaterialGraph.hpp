@@ -17,6 +17,7 @@ limitations under the License.
 #define AEONGAMES_MATERIALGRAPH_HPP
 
 #include <span>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include "aeongames/Platform.hpp"
@@ -24,6 +25,7 @@ limitations under the License.
 namespace AeonGames
 {
     class MaterialGraphMsg;
+    inline constexpr size_t kMaterialGraphMaxNodes = 256;
 
     enum class MaterialSocketType { SCALAR, COLOR, SURFACE };
 
@@ -40,6 +42,8 @@ namespace AeonGames
         std::string_view label;
         std::span<const MaterialSocket> inputs;
         std::span<const MaterialSocket> outputs;
+        enum class Setting { NONE, TEXTURE_SLOT, FACTOR };
+        Setting setting{Setting::NONE};
     };
 
     /** @brief Get the node and socket definitions shared by cooks and authoring tools. */

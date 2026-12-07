@@ -38,7 +38,7 @@ namespace AeonGames
     {
         using Node = MaterialGraphMsg::Node;
         using SocketType = MaterialSocketType;
-        constexpr size_t kMaxNodes = 256;
+        constexpr size_t kMaxNodes = kMaterialGraphMaxNodes;
         constexpr size_t kMaxInputs = 5;
 
         [[noreturn]] void NodeError ( const Node& aNode, const std::string& aError )
@@ -57,7 +57,8 @@ namespace AeonGames
         struct TextureSampleNode
         {
             static constexpr MaterialSocket kOutputs[] { {"color", SocketType::COLOR}, {"value", SocketType::SCALAR} };
-            static constexpr MaterialNodeType kType {"texture_sample", "Texture Sample", {}, kOutputs};
+            static constexpr MaterialNodeType kType {"texture_sample", "Texture Sample", {}, kOutputs,
+                MaterialNodeType::Setting::TEXTURE_SLOT};
 
             static void Emit ( std::ostream& aCode, const Node& aNode, const Inputs& )
             {
@@ -84,7 +85,8 @@ namespace AeonGames
         {
             static constexpr MaterialSocket kInputs[] { {"color", SocketType::COLOR, true}, {"factor", SocketType::SCALAR} };
             static constexpr MaterialSocket kOutputs[] { {"color", SocketType::COLOR} };
-            static constexpr MaterialNodeType kType {"multiply", "Multiply", kInputs, kOutputs};
+            static constexpr MaterialNodeType kType {"multiply", "Multiply", kInputs, kOutputs,
+                MaterialNodeType::Setting::FACTOR};
 
             static void Emit ( std::ostream& aCode, const Node& aNode, const Inputs& aInputs )
             {

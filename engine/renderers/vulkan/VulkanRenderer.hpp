@@ -435,6 +435,7 @@ namespace AeonGames
         bool mFunctionsLoaded = false;
         std::unordered_map<size_t, VulkanMesh> mMeshStore{};
         std::unordered_map<size_t, VulkanPipeline> mPipelineStore{};
+        std::unordered_map<size_t, std::unordered_map<size_t, VulkanPipeline>> mMeshPipelineStore{};
         std::unordered_map<size_t, VulkanMaterial> mMaterialStore{};
         std::unordered_map<size_t, VulkanTexture> mTextureStore{};
         std::unordered_map<void*, VulkanWindow> mWindowStore{};

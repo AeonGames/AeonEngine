@@ -15,6 +15,7 @@ limitations under the License.
 */
 
 #include <unordered_map>
+#include <fstream>
 #include "aeongames/AeonEngine.hpp"
 #include "aeongames/CRC.hpp"
 #include "aeongames/Pipeline.hpp"
@@ -53,15 +54,14 @@ namespace AeonGames
         }
 
 #ifdef AEON_HAVE_METAL_SHADERS
-        ShaderInterface LoadMetalInterface ( const std::string& aStagePath,
-                                             ShaderType aStage, uint32_t aComputeIndex = 0 )
+        ShaderInterface ParseMetalInterface ( const std::string& aData, const std::string& aPath,
+                                              ShaderType aStage, uint32_t aComputeIndex = 0 )
         {
-            const std::string path = aStagePath + ".interface";
             ShaderInterfaceMsg source;
-            if ( !source.ParseFromString ( LoadShaderArtifact ( path ) ) ||
+            if ( !source.ParseFromString ( aData ) ||
                  static_cast<ShaderType> ( source.stage() ) != aStage || source.entry_point().empty() )
             {
-                throw std::runtime_error ( "Invalid Metal shader stage interface: " + path );
+                throw std::runtime_error ( "Invalid Metal shader stage interface: " + aPath );
             }
             ShaderInterface result{};
             result.stage = aStage;
@@ -82,6 +82,12 @@ namespace AeonGames
                                            static_cast<ShaderInputScalarType> ( input.scalar_type() ) } );
             }
             return result;
+        }
+
+        ShaderInterface LoadMetalInterface ( const std::string& aStagePath, ShaderType aStage, uint32_t aComputeIndex = 0 )
+        {
+            const std::string path = aStagePath + ".interface";
+            return ParseMetalInterface ( LoadShaderArtifact ( path ), path, aStage, aComputeIndex );
         }
 #endif
     }
@@ -143,6 +149,41 @@ namespace AeonGames
         }
     }
 
+    void Pipeline::LoadCookedSurface ( const std::filesystem::path& aFragment )
+    {
+        const auto read = [] ( const std::filesystem::path & aPath )
+        {
+            std::ifstream stream ( aPath, std::ios::binary );
+            if ( !stream )
+            {
+                throw std::runtime_error ( "Unable to open cooked shader: " + aPath.string() );
+            }
+            std::string contents ( ( std::istreambuf_iterator<char> ( stream ) ), std::istreambuf_iterator<char>() );
+            if ( contents.empty() || stream.bad() )
+            {
+                throw std::runtime_error ( "Unable to read cooked shader: " + aPath.string() );
+            }
+            return contents;
+        };
+
+        Unload();
+        const std::string vertex = "shaders/surfaces/mesh.vert";
+        mShaderVariants[VERT][""] = LoadShaderArtifact ( vertex );
+        mShaderVariants[FRAG][""] = read ( aFragment );
+        mBlendState.enabled = PipelineToggle::DISABLED;
+#ifdef AEON_HAVE_METAL_SHADERS
+        auto metal = aFragment;
+        metal += ".metal";
+        auto interface_path = aFragment;
+        interface_path += ".interface";
+        mShaderVariants[VERT]["Metal"] = LoadShaderArtifact ( vertex + ".metal" );
+        mShaderVariants[FRAG]["Metal"] = read ( metal );
+        mShaderInterfaces["Metal"] = { LoadMetalInterface ( vertex, VERT ),
+                                       ParseMetalInterface ( read ( interface_path ), interface_path.string(), FRAG )
+                                     };
+#endif
+    }
+
     void Pipeline::LoadBuiltin ( BuiltinProgram aProgram )
     {
         Unload();
@@ -181,6 +222,9 @@ namespace AeonGames
             break;
         case BuiltinProgram::TONEMAP:
             graphics ( "tonemap" );
+            mDepthStencilState.depth_test = PipelineToggle::DISABLED;
+            mDepthStencilState.depth_write = PipelineToggle::DISABLED;
+            mBlendState.enabled = PipelineToggle::DISABLED;
             break;
         case BuiltinProgram::SOLID_COLOR:
             graphics ( "solid_color" );

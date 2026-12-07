@@ -257,6 +257,26 @@ To try either in-game, point the `Sign` model in the shipped scene at
 [graph_copper_sign.txt](../../game/models/graph_copper_sign.txt) or
 [graph_blue_sign.txt](../../game/models/graph_blue_sign.txt).
 
+### WorldEditor material graph workflow
+
+Open **File > New > Material Graph**, or open the paint graph with **File > Open**.
+Drag nodes to arrange them and drag between matching sockets to connect them.
+Use **Add Node** for the shared starter types and **Delete Selection** to remove nodes or
+links. Select a node to edit a texture slot or the Multiply default. Graph edits recook
+automatically; the status line shows compile failures and highlights the affected node
+when the compiler identifies it. The preview keeps the last successful shader.
+
+The preview uses the renderer selected at editor startup, with the same cooked shader and
+stock lighting path as the game. The two preview instances have independent tints and
+textures; select an instance before changing its inputs. That updates its material data,
+not the shader. Textures must already be indexed under the game's asset directory.
+
+Save the graph as `.mgr` to preserve the layout and links. **Save Material Instance** writes
+the selected values to a separate material file. To use it outside the preview, register the
+graph in the game's shader cook using the material's `surface_shader` name, as in the paint
+graph example. Live preview uses the CMake and shader tool locations from the editor build;
+keep the shader source tree available.
+
 ## 6. Runtime settings
 
 `ConstructRenderer` requires a platform-native window handle and explicit `RendererSettings`. The
